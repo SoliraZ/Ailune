@@ -38,7 +38,7 @@ Wi-Fi, Bluetooth, sound, power and brightness. An arrow opens the details.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/quick-settings-still.webp">
-  <img src="docs/images/quick-settings.webp" width="830" alt="The quick settings, with Wi-Fi, Bluetooth, sound, power and brightness, and the Bluetooth page with five devices.">
+  <img src="docs/images/quick-settings.webp" width="830" alt="The quick settings, with Wi-Fi, Bluetooth, sound, power and brightness, and their Bluetooth page with five devices.">
 </picture>
 
 ### Try it before you install it
