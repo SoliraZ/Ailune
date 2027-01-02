@@ -204,6 +204,26 @@ mod tests {
         assert!(w.contains("sha256sum -t ailune-licenses.txt > ailune-licenses.txt.sha256"));
         assert_eq!(w.matches("out/ailune-licenses.txt out/SHA256SUMS.txt").count(), 2, "both ways of publishing");
     }
+    /// A tag on a commit that main does not have publishes nothing.
+    #[test]
+    fn only_main_is_released() {
+        let w = include_str!("../../../.github/workflows/release.yml").replace('\r', "");
+        let (build, _) = w.split_once("\n  publish:").unwrap();
+        assert!(build.contains("\n          fetch-depth: 0\n"), "origin/main and its history are needed");
+        let guard = build.find("if ! git merge-base --is-ancestor \"$GITHUB_SHA\" origin/main; then").unwrap();
+        assert!(build[guard..].contains("\n            exit 1\n"));
+        // Nothing of the tagged commit is compiled or run before.
+        assert_eq!(build[..guard].matches("\n      - ").count(), 2, "only the checkout comes first");
+        assert!(w.contains("\n    needs: build\n"));
+    }
+    /// Publishing, and only that, goes through the environment that can ask for an approval.
+    #[test]
+    fn publishing_uses_the_release_environment() {
+        let w = include_str!("../../../.github/workflows/release.yml").replace('\r', "");
+        let (build, publish) = w.split_once("\n  publish:").unwrap();
+        assert!(publish.contains("\n    environment: release\n"));
+        assert!(!build.contains("environment:"));
+    }
     #[test]
     fn says_its_version() {
         assert_eq!(answer_to_version(Version(0, 1, 0)), "Ailune 0.1.0");
