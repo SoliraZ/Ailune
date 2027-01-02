@@ -9,7 +9,7 @@ Smooth.
 The first version of Ailune, a new bar for Windows 11 in the colours of your wallpaper. It takes the place of the taskbar, the
 Start menu, Alt+Tab and the quick settings. It is free, needs no account and sends no usage data.
 
-Ailune is made from Smooth 0.7.2, another free program. It has its own name and settings, and can be installed beside it.
+Ailune is made from Smooth 0.7.2, another free program. It has its own name and settings, and can be installed beside it, but do not run the two at the same time.
 
 ### Good to know
 
@@ -36,7 +36,7 @@ Ailune is made from Smooth 0.7.2, another free program. It has its own name and 
 - Colours come from your wallpaper, each screen from its own. A second colour of the wallpaper marks what is switched on, when one stands out.
 - Panels are glass that lets some of what is behind show through, blurred.
 - Quick settings are redrawn, with new icons. The bar is lower, and its icons are smaller on a new installation.
-- A new logo, three blades of a wing, for the program and the Start button.
+- A new logo, a wing: three blades on the icon of the program, two on the Start button.
 - What lights up under the pointer, and the frame of the keyboard, have the shape of what you see.
 - Small text and warnings are easier to read, in particular in the light theme.
 - The licences of everything in the program are under Settings, then About, and each release carries them as `ailune-licenses.txt`.
@@ -47,7 +47,6 @@ Ailune is made from Smooth 0.7.2, another free program. It has its own name and 
 
 Ailune has all of them, more than 160. Those you are most likely to notice:
 
-- A bar at rest no longer keeps the processor busy.
 - A window chosen on the bar or in Alt+Tab comes to the front.
 - Windows and icons that were missing on the bar are found.
 - Maximised windows leave no gap where the taskbar of Windows was.
