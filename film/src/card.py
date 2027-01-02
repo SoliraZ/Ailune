@@ -1,4 +1,4 @@
-# The invitation to the Discord server in the readme: card.py out.webp
+# The invitation to the Discord server: card.py out.webp
 import sys
 
 sys.path.insert(0, 'film/src')
