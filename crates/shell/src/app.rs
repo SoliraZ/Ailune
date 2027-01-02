@@ -13,10 +13,7 @@ use crate::win::{self, Call, Ev};
 use smooth_compose::{Bitmap, Gfx};
 use smooth_core::agents::{Agent, Maker, Phase};
 use smooth_core::blink::{Blinks, REST};
-use smooth_core::color::Color;
-use smooth_core::config::{
-    Agents, AppsAs, AppsOn, Backing, Config, Corner, DiskShows, Edge, Glass, GpuShows, Hide, Island, MotionSpeed, MotionStyle, Scrolling, Showing, Shows, StartButton, Symbol, TellOn, Theme, Tile,
-};
+use smooth_core::config::{Agents, AppsAs, AppsOn, Backing, Config, Corner, DiskShows, Edge, Glass, GpuShows, Hide, Island, Scrolling, Showing, Shows, StartButton, Symbol, TellOn, Tile};
 use smooth_core::edit::TextBox;
 use smooth_core::i18n::{comma, pair, tr};
 use smooth_core::jumps::{has_recent, Group};
@@ -27,7 +24,7 @@ use smooth_core::store::{self, KeptTimer};
 use smooth_core::tray_menu::{self, Foreground, MenuFocus};
 use smooth_core::usage::{self, Turn};
 use smooth_core::{rect, Rect};
-use smooth_motion::{Motion, Speed, Style};
+use smooth_motion::Motion;
 use smooth_platform as os;
 use smooth_platform::{audio, badges, keyboard, keys, media, net, notify, power, stats, taskbar, tray, util, vault, wins};
 use std::collections::{HashMap, HashSet};
@@ -501,6 +498,9 @@ impl App {
         let look = util::system_look();
         win::register()?;
         let host = win::host()?;
+        if run.trial {
+            win::mark_trial(host);
+        }
         let (link, rx) = Link::new(host);
         let gfx = patiently(Gfx::new)?;
         gfx.shared.set_family(&cfg.look.font);
@@ -2175,27 +2175,9 @@ impl App {
         smooth_core::i18n::set_typed(&util::typed_languages());
         self.region();
         self.st.rtl = smooth_core::i18n::rtl();
-        let cfg = &self.st.cfg;
-        let dark = match cfg.look.theme {
-            Theme::Dark => true,
-            Theme::Light => false,
-            Theme::Auto => sys.dark,
-        };
-        let picked = match cfg.look.accent.as_str() {
-            "windows" => sys.accent.map(|c| smooth_core::color::readable(smooth_core::color::rgb(c))),
-            // The file can say any colour, also one that would be lost on dark glass.
-            c => Color::parse(c).map(|c| if dark { smooth_core::color::readable(c) } else { c }),
-        };
-        self.motion = Motion {
-            style: if cfg.look.style == MotionStyle::Calm || self.st.saving() { Style::Calm } else { Style::Springy },
-            speed: match cfg.look.speed {
-                MotionSpeed::Relaxed => Speed::Relaxed,
-                MotionSpeed::Normal => Speed::Normal,
-                MotionSpeed::Snappy => Speed::Snappy,
-            },
-            reduced: !self.st.moves(),
-        };
-        let round = cfg.bar.round_icons;
+        let (dark, picked) = self.st.chosen_colours();
+        self.motion = self.st.motion();
+        let round = self.st.cfg.bar.round_icons;
         self.st.colour(dark, picked);
         let dark = self.st.pal.dark;
         if (crate::icons::LIGHT.swap(!dark, Relaxed) == dark) | (crate::icons::ROUND.swap(round, Relaxed) != round) {

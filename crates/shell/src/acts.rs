@@ -135,7 +135,8 @@ impl App {
         }
         let done = chosen && brings_nothing(&a);
         match a {
-            Act::None | Act::Slide(_) => {}
+            // The screens of the setup have a window and a program of their own.
+            Act::None | Act::Slide(_) | Act::Setup(_) => {}
             Act::Open(What::Menu(m)) => {
                 let mut point = (at.x, at.y);
                 // A menu of the bar has nothing to do with the panel that is open next to it.

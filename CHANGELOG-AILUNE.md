@@ -12,6 +12,10 @@ The first version of Ailune, made from Smooth 0.7.2.
 
 - The program has its own name, its own settings and its own place among your programs, so it can be installed beside Smooth.
 - It updates from the releases of Ailune only.
+- Opening the file you downloaded no longer replaces your taskbar at once. A window offers to install Ailune, or to try it beside the
+  taskbar. It says so when the same version is there already, or a newer one, and what went wrong if it cannot be installed.
+- Removing Ailune has a window too. Your settings, notes and lists are kept unless you choose to delete everything, and the Windows
+  taskbar comes back in any case.
 - *Settings → About* shows the licences of the program and of everything it is made from, and where to find its source code.
   Each release also carries them as a file, `ailune-licenses.txt`.
 - Removing Ailune does not break the status line of Claude Code when you connected Smooth to it afterwards: Smooth gets the line

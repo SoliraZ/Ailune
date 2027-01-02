@@ -4,7 +4,7 @@ use crate::state::{Act, Field, State, What};
 use crate::ui::{draw_sprite, Ctx, Drawn, Out, Spot, Sprite, Ui};
 use crate::views;
 use smooth_compose::glass::{fade, go, put, scale, zoom};
-use smooth_compose::parts::{glide, push, soft_edges, Caret, Frame, Lens, Marquee, Verse, Wave};
+use smooth_compose::parts::{glide, push, soft_edges, Caret, Frame, Lens, Marquee, Passing, Verse, Wave};
 use smooth_compose::play;
 use smooth_compose::reading::reads_rtl;
 use smooth_compose::{Gfx, Glass, GlassStyle, Layer, Shape};
@@ -483,6 +483,7 @@ pub struct Page {
     focus: Option<Frame>,
     caret: Option<Caret>,
     wave: Option<(Rect, Color, Wave)>,
+    passing: Option<(Rect, Passing)>,
     marquee: Option<(Rect, String, Marquee)>,
     verse: Option<(Rect, String, Verse)>,
     sprites: HashMap<String, Live>,
@@ -519,6 +520,7 @@ impl Page {
             focus: None,
             caret: None,
             wave: None,
+            passing: None,
             marquee: None,
             verse: None,
             sprites: HashMap::new(),
@@ -688,6 +690,17 @@ impl Page {
                 if let Some(w) = self.wave.take() {
                     self.part_out(cx, w.2.visual.cast()?, soft)?;
                 }
+            }
+        }
+        let passing = self.out.passing.map(|r| px(r, k));
+        if self.passing.as_ref().map(|p| p.0) != passing {
+            if let Some(p) = self.passing.take() {
+                self.part_out(cx, p.1.visual.cast()?, soft)?;
+            }
+            if let Some(r) = passing {
+                let p = Passing::new(cx.gfx, r, pal.accent, cx.st.rtl, cx.motion.reduced)?;
+                kids.InsertAtTop(&p.visual)?;
+                self.passing = Some((r, p));
             }
         }
         match self.out.marquee.clone() {
@@ -1088,7 +1101,8 @@ impl Page {
         }
         let Some((p, whole, (r, q))) = p.and_then(|p| self.spot(p).map(|s| (p, s.r, s.outline()))) else { return Ok(()) };
         let k = cx.scale;
-        let make = |w: f32, h: f32| Frame::new(cx.gfx, (w, h), (2.0 * k).round(), cx.pal().text);
+        let (ink, r, q) = views::focus(&cx.pal(), w, r, q);
+        let make = |w: f32, h: f32| Frame::new(cx.gfx, (w, h), (2.0 * k).round(), ink);
         match p {
             Place::Chrome(_) => {
                 if self.focus.is_none() {

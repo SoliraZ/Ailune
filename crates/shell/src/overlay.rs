@@ -146,6 +146,12 @@ fn pin(desk: &ContainerVisual, edge: Edge, m: &Monitor) -> Result<()> {
     desk.SetOffset(Vector3 { X: -x * m.w as f32, Y: -y * m.h as f32, Z: 0.0 })
 }
 
+/// How strong the shadows are, how round, and their colour.
+pub fn shadow(st: &State) -> (f32, f32, Color) {
+    let (depth, colour) = if st.pal.dark { (0.75, Color::BLACK) } else { (0.5, rgb(0x3c0a28)) };
+    (if st.pal.edge.is_some() { 0.0 } else { st.cfg.look.shadows / 100.0 * depth }, st.cfg.look.corners / 100.0, colour)
+}
+
 /// How much of the bar a screen shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
@@ -342,7 +348,7 @@ impl Overlay {
             bars,
             panels,
             touch,
-            style: GlassStyle::new(gfx, Backdrop::Solid, scale, Self::shadow(st), edge.inward(-1.0))?,
+            style: GlassStyle::new(gfx, Backdrop::Solid, scale, shadow(st), edge.inward(-1.0))?,
             wall: None,
             lens: Lens::new(gfx)?,
             thumbs: Thumbs::new(show),
@@ -388,11 +394,6 @@ impl Overlay {
         let bar = self.surface(Slot::Bar(Island::Apps)).filter(|_| self.side.shows(Island::Apps))?;
         let r = bar.page.out.sprites.iter().find(|s| s.key == id)?.r.offset(bar.rect.x, bar.rect.y);
         pixels(r, self.scale, (self.m.x, self.m.y))
-    }
-    /// How strong the shadows are, how round, and their colour.
-    fn shadow(st: &State) -> (f32, f32, Color) {
-        let (depth, colour) = if st.pal.dark { (0.75, Color::BLACK) } else { (0.5, rgb(0x3c0a28)) };
-        (if st.pal.edge.is_some() { 0.0 } else { st.cfg.look.shadows / 100.0 * depth }, st.cfg.look.corners / 100.0, colour)
     }
     fn glow(st: &State, monitor: isize) -> Color {
         st.palette(monitor).accent.alpha(0.55)
@@ -451,7 +452,7 @@ impl Overlay {
             }
             None => Backdrop::Live,
         };
-        self.style = GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st), self.edge.inward(-1.0))?;
+        self.style = GlassStyle::new(&self.gfx, backdrop, self.scale, shadow(st), self.edge.inward(-1.0))?;
         self.feel(st)?;
         let mut done = Ok(());
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };

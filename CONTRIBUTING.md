@@ -18,6 +18,8 @@ cargo build -p smooth-shell --profile fast     builds in seconds, runs like the 
 target\fast\ailune.exe --try                   beside your taskbar, no keys taken
 ```
 
+Without an option, a copy that is not installed offers to install itself. `--run` starts it for real instead.
+
 Please use `--try` while working. If you do hide the taskbar and something goes wrong, `ailune --restore` brings it back.
 
 ## Before you send a change

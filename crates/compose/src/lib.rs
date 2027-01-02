@@ -13,6 +13,6 @@ pub mod thumbs;
 
 pub use gfx::{Gfx, Layer};
 pub use glass::{Backdrop, Glass, GlassStyle, Shape};
-pub use painter::{Align, Bitmap, Painter, TextStyle};
+pub use painter::{Align, Bitmap, Blend, Painter, TextStyle};
 pub use springs::{let_go, rest};
 pub use thumbs::Thumbs;

@@ -333,6 +333,51 @@ pub fn soft_edges(gfx: &Gfx, strip: &Layer, scroller: &Visual, y: f32, view: f32
     strip.visual.SetBrush(&b)
 }
 
+/// A bar for work nobody knows the length of: a piece of it passes by, over and over.
+pub struct Passing {
+    pub visual: ShapeVisual,
+}
+impl Passing {
+    /// Within `r`. `rtl`: it goes the other way. `still`: nothing is to move, so the bar is full and only breathes.
+    pub fn new(gfx: &Gfx, r: Rect, col: Color, rtl: bool, still: bool) -> Result<Passing> {
+        let c = &gfx.compositor;
+        let visual = c.CreateShapeVisual()?;
+        visual.SetSize(v2(r.w, r.h))?;
+        visual.SetOffset(v3(r.x, r.y))?;
+        let (w, q) = (if still { r.w } else { (r.w * PASSING).round() }, r.h / 2.0);
+        let round = |w: f32| -> Result<CompositionRoundedRectangleGeometry> {
+            let g = c.CreateRoundedRectangleGeometry()?;
+            g.SetSize(v2(w, r.h))?;
+            g.SetCornerRadius(v2(q, q))?;
+            Ok(g)
+        };
+        let shape = c.CreateSpriteShapeWithGeometry(&round(w)?)?;
+        shape.SetFillBrush(&c.CreateColorBrushWithColor(ui_color(col))?)?;
+        visual.Shapes()?.Append(&shape)?;
+        // It comes in and goes out behind the round ends of the bar.
+        visual.SetClip(&c.CreateGeometricClipWithGeometry(&round(r.w)?)?)?;
+        let a = c.CreateScalarKeyFrameAnimation()?;
+        a.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+        if still {
+            a.SetDirection(AnimationDirection::Alternate)?;
+            a.InsertKeyFrame(0.0, 1.0)?;
+            a.InsertKeyFrame(1.0, 0.45)?;
+            a.SetDuration(span(Duration::from_millis(1600)))?;
+            visual.StartAnimation(h!("Opacity"), &a)?;
+        } else {
+            let (from, to) = if rtl { (r.w, -w) } else { (-w, r.w) };
+            let ease = c.CreateCubicBezierEasingFunction(v2(0.45, 0.0), v2(0.55, 1.0))?;
+            a.InsertKeyFrame(0.0, from)?;
+            a.InsertKeyFrameWithEasingFunction(1.0, to, &ease)?;
+            a.SetDuration(span(Duration::from_millis(1400)))?;
+            shape.StartAnimation(h!("Offset.X"), &a)?;
+        }
+        Ok(Passing { visual })
+    }
+}
+/// How much of the bar that piece is.
+pub const PASSING: f32 = 0.3;
+
 /// The blinking line in a text field.
 pub struct Caret {
     pub visual: SpriteVisual,

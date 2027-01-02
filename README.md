@@ -161,12 +161,13 @@ There is no release yet. Once there is one, it will be on the [releases page](ht
 `ailune.exe`, or `ailune-arm64.exe` for a PC with an ARM processor. Until then, build it yourself (below). It is one file:
 
 ```
+ailune.exe              asks whether to install it or to try it; once installed, the real thing
 ailune.exe --try        beside the Windows taskbar, no keys taken
-ailune.exe              the real thing
-ailune.exe --install    copies it to your programs, with a shortcut
+ailune.exe --run        the real thing without installing it
 ```
 
-The last one is also a button under *Settings → General* while Ailune is not installed.
+Installing copies the file to your programs, with a shortcut. Nobody needs administrator rights for it. Opening a newer file later updates
+the installed copy and keeps your settings.
 
 The file is not signed, so Windows may warn about it the first time. To build it yourself, get [Rust](https://rustup.rs) and the
 Visual Studio C++ build tools, and run `cargo build --release`; the program is then in `target\release`.
@@ -186,7 +187,8 @@ Each release also carries a proof that GitHub built it from the source of its ta
 `gh attestation verify ailune.exe -R SoliraZ/Ailune`.
 
 `--quit` ends it, and `--uninstall` (or *Installed apps* in Windows) removes it, with everything it added elsewhere. Settings, to-dos and the rest live in
-`%LOCALAPPDATA%\Ailune`; `config.toml` can be edited by hand, and a change counts as soon as the file is saved. They are only deleted if you say so.
+`%LOCALAPPDATA%\Ailune`; `config.toml` can be edited by hand, and a change counts as soon as the file is saved. They are only deleted if you choose *Delete everything* while removing it, and never
+from a folder you chose yourself with `AILUNE_HOME`.
 *Settings → Privacy* writes the settings into a file for another PC, and reads them from one.
 
 Needs Windows 11, on x64 or ARM64. It is made on build 26300 and used on others.

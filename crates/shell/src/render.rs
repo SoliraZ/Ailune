@@ -18,6 +18,7 @@ use smooth_core::ics::Event;
 use smooth_core::layout::Seat;
 use smooth_core::release::{Note, Release, Version};
 use smooth_core::removal::{Entry, Remove};
+use smooth_core::setup::{Data, Step, Trouble};
 use smooth_core::stash::{Picture, Sort, StashKind};
 use smooth_core::store::{OwnEvent, Todo};
 use smooth_core::tasks::{Aside, Task};
@@ -130,6 +131,34 @@ pub fn run(args: &[String]) -> Result<()> {
     }
 }
 
+/// The screens that install and remove the program.
+fn setup(name: &str) -> Option<Step> {
+    let file = r"AppData\Local\Programs\Ailune\ailune.exe".to_string();
+    let (older, newer) = (Version(0, 0, 9), Version(0, 2, 0));
+    let copy = |code| Trouble::copy(&std::io::Error::from_raw_os_error(code), file.clone());
+    Some(match name {
+        "welcome" => Step::Welcome,
+        "update" => Step::Update(older),
+        "same" => Step::Same,
+        "newer" => Step::Newer(newer),
+        "installing" => Step::Installing,
+        "ready" => Step::Ready,
+        "open" => Step::InstallFailed(Trouble::Open),
+        "full" => Step::InstallFailed(copy(112)),
+        "held" => Step::InstallFailed(copy(32)),
+        "unfinished" => Step::InstallFailed(Trouble::other(&std::io::Error::from_raw_os_error(5), r"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\Ailune".into())),
+        "remove" => Step::Confirm { all: false },
+        "remove-all" => Step::Confirm { all: true },
+        "removing" => Step::Removing,
+        "removed" => Step::Removed(Data::Kept),
+        "removed-all" => Step::Removed(Data::Deleted),
+        "removed-left" => Step::Removed(Data::Left(r"C:\Users\Ada\AppData\Local\Ailune".into())),
+        "not-removed" => Step::RemoveFailed(Trouble::other(&std::io::Error::from_raw_os_error(32), file)),
+        "not-removed-taskbar" => Step::RemoveFailed(Trouble::Taskbar),
+        "not-removed-open" => Step::RemoveFailed(Trouble::Open),
+        _ => return None,
+    })
+}
 /// Words made up for the picture.
 fn sing(st: &mut State) {
     let words = ["Lamps along the harbour", "Swaying in the rain", "", "Somebody is humming", "Waiting for a train", "All the windows glowing", "Someone waves goodbye"];
@@ -521,6 +550,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "welcome0" => What::Welcome(0),
         "welcome1" => What::Welcome(1),
         "welcome2" => What::Welcome(2),
+        name if name.starts_with("setup") => What::Setup(setup(name.strip_prefix("setup-")?)?),
         _ => match name.split_once('-') {
             Some(("settings", "pill")) => {
                 (st.cfg.pill.at_rest, st.cfg.pill.words) = (AtRest::Words, "Back at two".into());
@@ -882,7 +912,7 @@ pub struct Marks<'a> {
 }
 
 impl Marks<'_> {
-    fn draw(self, p: &Painter, pal: &Palette, spots: &[Spot]) {
+    fn draw(self, p: &Painter, pal: &Palette, w: &What, spots: &[Spot]) {
         let named = |name: Option<&str>| {
             let all: Vec<&Spot> = spots.iter().filter(|s| name.is_some_and(|n| n == "all" || s.label == n)).collect();
             // A wide tile also says how things stand, after its name.
@@ -900,7 +930,8 @@ impl Marks<'_> {
         }
         for s in named(self.focus) {
             let (r, q) = s.outline();
-            p.stroke(r.inset(1.0, 1.0), q - 1.0, 2.0, pal.text);
+            let (ink, r, q) = views::focus(pal, w, r, q);
+            p.stroke(r, q, 2.0, ink);
         }
     }
 }
@@ -913,7 +944,7 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect, scroll: f3
         let mut ui = Ui::new(p, st, ctx);
         views::draw(&mut ui, w);
         out = ui.done();
-        marks.draw(p, &st.palette(ctx.monitor), &out.spots);
+        marks.draw(p, &st.palette(ctx.monitor), w, &out.spots);
         if let Some((r, q)) = out.ring {
             p.stroke(r, q, 2.0, st.pal.accent);
         }
@@ -929,6 +960,10 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect, scroll: f3
                 let h = r.h * [0.45, 0.8, 1.0, 0.6, 0.3][i];
                 p.fill(rect(r.x + i as f32 * 5.6, r.cy() - h / 2.0, 3.4, h), 1.7, c);
             }
+        }
+        if let Some(r) = out.passing {
+            let w = r.w * smooth_compose::parts::PASSING;
+            p.fill(r.center(w, r.h), r.h / 2.0, st.pal.accent);
         }
         for (r, t, s) in out.marquee.iter().chain(&out.verse) {
             p.mirror(st.rtl);
@@ -956,7 +991,7 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect, scroll: f3
                     }
                 }
                 let o = ui.done();
-                marks.draw(p, &st.palette(ctx.monitor), &o.spots);
+                marks.draw(p, &st.palette(ctx.monitor), w, &o.spots);
                 if let Some((r, q)) = o.ring {
                     p.stroke(r, q, 2.0, st.pal.accent);
                 }

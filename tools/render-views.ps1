@@ -49,7 +49,9 @@ $others = 'bar bar-squares bar-no-start bar-apart bar-titles bar-lines bar-progr
     'switcher windows media-preview media-paused carried ' +
     'quick quick-drives quick-all tray-quick tray-pins mixer mixer-empty wifi wifi-refreshing wifi-password wifi-forget ' +
     'wifi-joining bluetooth bluetooth-asked vpn vpn-asked vpn-none sound power weather weather-day ' +
-    'menu note note-over tip tip-status welcome0 welcome1 welcome2'
+    'menu note note-over tip tip-status welcome0 welcome1 welcome2 ' +
+    'setup-welcome setup-update setup-same setup-newer setup-installing setup-ready setup-open setup-full setup-held setup-unfinished ' +
+    'setup-remove setup-remove-all setup-removing setup-removed setup-removed-all setup-removed-left setup-not-removed setup-not-removed-open setup-not-removed-taskbar'
 
 # File name = view and options.
 $all = [ordered]@{}
@@ -66,6 +68,8 @@ foreach ($name in -split $menus) { $all["menu-$name"] = @("menu-$name") }
 # The same views under other conditions.
 $all['quick-contrast'] = @('quick', 'contrast')
 $all['settings-bar-contrast'] = @('settings-bar', 'contrast')
+$all['setup-welcome-contrast'] = @('setup-welcome', 'contrast')
+$all['setup-remove-all-contrast'] = @('setup-remove-all', 'contrast')
 # The glass of a small pill has to stay where it is while a ring shows on it.
 foreach ($name in 'rest', 'volume', 'light') {
     foreach ($rest in 'dot', 'greeting') {

@@ -48,6 +48,7 @@ pub mod g {
     pub const LEFT: char = '\u{E76B}';
     pub const DOWN: char = '\u{E70D}';
     pub const UP: char = '\u{E70E}';
+    pub const ONWARD: char = '\u{E72A}';
     pub const BACK: char = '\u{E72B}';
     pub const FOLDER: char = '\u{E8B7}';
     pub const FILE: char = '\u{E8A5}';
@@ -122,6 +123,9 @@ pub enum Role {
     Progress,
     Field,
 }
+
+/// The value of a progress bar that does not know how far it is.
+pub const UNKNOWN: f32 = -1.0;
 
 #[derive(Clone)]
 pub struct Spot {
@@ -261,6 +265,8 @@ pub struct Out {
     pub ring: Option<(Rect, f32)>,
     pub sprites: Vec<Sprite>,
     pub wave: Option<(Rect, Color)>,
+    /// A bar for work that goes on, nobody knows for how long.
+    pub passing: Option<Rect>,
     pub thumbs: Vec<(isize, Rect)>,
     /// Text too long for its place: it scrolls by.
     pub marquee: Option<(Rect, String, TextStyle)>,
@@ -285,6 +291,7 @@ impl Out {
         self.pin_cells.iter_mut().chain(&mut self.leaves).chain(&mut self.caret).chain(&mut self.centre).for_each(flip);
         self.body.iter_mut().chain(&mut self.day).chain(&mut self.ring).for_each(|b| flip(&mut b.0));
         self.wave.iter_mut().for_each(|w| flip(&mut w.0));
+        self.passing.iter_mut().for_each(flip);
         self.marquee.iter_mut().chain(&mut self.verse).for_each(|t| flip(&mut t.0));
     }
 }

@@ -90,6 +90,8 @@ pub enum Ev {
     Explorer,
     /// Explorer reported that appbar positions changed (`ABN_POSCHANGED`).
     Strip,
+    /// A window of its own is asked to close, by Alt+F4 or from the taskbar.
+    Close(isize),
     /// The session ends; keep what must be kept.
     Ending,
     /// Another instance was started with this request.
@@ -286,10 +288,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 }
             }
             WM_POINTERCAPTURECHANGED if finger(w) => push(Ev::Touch(me, Touch::Lost, 0, 0)),
-            WM_POINTERACTIVATE => return LRESULT(PA_NOACTIVATE as isize),
+            WM_POINTERACTIVATE => return LRESULT(if stands_alone(h) { PA_ACTIVATE } else { PA_NOACTIVATE } as isize),
             WM_KEYDOWN | WM_SYSKEYDOWN => {
                 // Keys consumed by an input method arrive as VK_PROCESSKEY; do not fire shell shortcuts for them.
-                if w.0 as u16 != VK_PROCESSKEY.0 {
+                if w.0 as u16 != VK_PROCESSKEY.0 && !(stands_alone(h) && only_held(w, l)) {
                     push(Ev::Key(w.0 as u16));
                 }
                 // Alt+F4 must reach nobody, F10 must not open a menu.
@@ -297,7 +299,11 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     return LRESULT(0);
                 }
             }
-            WM_SYSCOMMAND | WM_CLOSE => return LRESULT(0),
+            WM_SYSCOMMAND | WM_CLOSE => {
+                if stands_alone(h) && (m == WM_CLOSE || w.0 as u32 & 0xfff0 == SC_CLOSE) {
+                    push(Ev::Close(me));
+                }
+            }
             WM_IME_SETCONTEXT => {
                 // We draw the composition string inline; keep only the candidate list window.
                 let flags = l.0 & !(ISC_SHOWUICOMPOSITIONWINDOW as isize);
@@ -411,6 +417,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 
 pub const CLASS: PCWSTR = w!("AiluneShell");
 const HOST: PCWSTR = w!("AiluneShellHost");
+/// The window that installs and removes the program. Only that one has an icon: the others are never listed.
+const SETUP: PCWSTR = w!("AiluneSetup");
 /// GUID_ENERGY_SAVER_STATUS of winnt.h: off, on, or on and strict.
 const ENERGY_SAVER: GUID = GUID::from_u128(0x550e8400_e29b_41d4_a716_446655440000);
 
@@ -418,8 +426,10 @@ pub fn register() -> Result<()> {
     unsafe {
         let hi = GetModuleHandleW(None)?;
         IDS.set([RegisterWindowMessageW(w!("SHELLHOOK")), RegisterWindowMessageW(w!("TaskbarCreated")), call_message()]);
-        for name in [CLASS, HOST] {
-            let wc = WNDCLASSW { style: CS_DBLCLKS, lpfnWndProc: Some(proc), hInstance: hi.into(), lpszClassName: name, hCursor: LoadCursorW(None, IDC_ARROW)?, ..Default::default() };
+        for name in [CLASS, HOST, SETUP] {
+            // The first one in the program, if it was built with one.
+            let icon = if name == SETUP { LoadIconW(Some(hi.into()), PCWSTR(1 as _)).unwrap_or_default() } else { Default::default() };
+            let wc = WNDCLASSW { hIcon: icon, style: CS_DBLCLKS, lpfnWndProc: Some(proc), hInstance: hi.into(), lpszClassName: name, hCursor: LoadCursorW(None, IDC_ARROW)?, ..Default::default() };
             if RegisterClassW(&wc) == 0 {
                 return Err(Error::from_thread());
             }
@@ -523,6 +533,21 @@ pub fn rehook() {
 }
 
 /// The window that hears about the system. Never shown.
+/// Set on the window of a copy that runs beside the taskbar.
+const TRIAL: PCWSTR = w!("AiluneTrial");
+/// Tell other copies that this one only runs beside the taskbar.
+pub fn mark_trial(host: isize) {
+    let _ = unsafe { SetPropW(hwnd(host), TRIAL, Some(HANDLE(1 as _))) };
+}
+/// The process of the copy that is running, and whether it only runs beside the taskbar.
+pub fn running() -> Option<(u32, bool)> {
+    unsafe {
+        let h = FindWindowW(HOST, &home()).ok()?;
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        Some((pid, !GetPropW(h, TRIAL).is_invalid()))
+    }
+}
 pub fn host() -> Result<isize> {
     unsafe {
         let hi = GetModuleHandleW(None)?;
@@ -574,6 +599,37 @@ pub fn pair(x: i32, y: i32, w: i32, h: i32) -> Result<(isize, isize)> {
         Ok((id(show), id(input)))
     }
 }
+/// The same for the window that installs: one of exactly its size that hears the mouse and the keyboard, which is the one
+/// other programs and the taskbar see, and above it one with room for the shadow, which shows things. Neither is shown yet.
+pub fn setup((x, y, w, h): (i32, i32, i32, i32), (sx, sy, sw, sh): (i32, i32, i32, i32)) -> Result<(isize, isize)> {
+    unsafe {
+        let hi = GetModuleHandleW(None)?;
+        let name = HSTRING::from(smooth_core::APP);
+        let input = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_APPWINDOW, SETUP, &name, WS_POPUP | WS_SYSMENU, x, y, w, h, None, None, Some(hi.into()), None)?;
+        let style = WS_EX_NOREDIRECTIONBITMAP | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED;
+        // Owned by the other one, so it is always right above it and goes with it.
+        let show = CreateWindowExW(style, CLASS, w!(""), WS_POPUP, sx, sy, sw, sh, Some(input), None, Some(hi.into()), None).inspect_err(|_| destroy(id(input)))?;
+        if !smooth_platform::util::see_behind(id(show)) {
+            let _ = SetLayeredWindowAttributes(show, COLORREF(0), 255, LWA_ALPHA);
+        }
+        use windows::Win32::Graphics::Dwm::*;
+        let _ = DwmSetWindowAttribute(show, DWMWA_USE_HOSTBACKDROPBRUSH, &BOOL(1) as *const _ as _, 4);
+        Ok((id(show), id(input)))
+    }
+}
+/// One that is open already.
+pub fn setup_there() -> Option<isize> {
+    unsafe { FindWindowW(SETUP, None) }.ok().map(id)
+}
+/// A key that answers and is merely still down, perhaps since before this window came. It counts once, however long it is held.
+fn only_held(w: WPARAM, l: LPARAM) -> bool {
+    const WAS_DOWN: isize = 1 << 30;
+    l.0 & WAS_DOWN != 0 && matches!(VIRTUAL_KEY(w.0 as u16), VK_RETURN | VK_SPACE | VK_ESCAPE)
+}
+/// Whether it is a window like those of other programs, with a place on the taskbar.
+fn stands_alone(h: HWND) -> bool {
+    unsafe { GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_APPWINDOW.0 != 0 }
+}
 fn takes_front(h: HWND) -> bool {
     unsafe { GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_NOACTIVATE.0 == 0 }
 }
@@ -581,6 +637,9 @@ fn takes_front(h: HWND) -> bool {
 /// click activates, or nothing on the bar could bring another program forward. Windows looks at this before it tells us of
 /// the click.
 fn let_click_take_front(h: HWND) {
+    if stands_alone(h) {
+        return;
+    }
     let wanted = smooth_platform::wins::front_is_locked();
     if wanted != takes_front(h) {
         unsafe { SetWindowLongW(h, GWL_EXSTYLE, GetWindowLongW(h, GWL_EXSTYLE) ^ WS_EX_NOACTIVATE.0 as i32) };

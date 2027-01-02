@@ -100,7 +100,7 @@ Every change that adds, moves or removes a feature changes this list in the same
 | Need | What answers it | Trigger | Settings | Files |
 |---|---|---|---|---|
 | Never lose the taskbar | Saved state and a guard process | by itself, `--restore` | `general.replace_taskbar` | `platform/taskbar`, `shell/guard` |
-| Install and remove | Copy to programs, autostart | settings, `--install`, `--uninstall` | — | `shell/install` |
+| Install and remove | A window that copies to programs, updates an older copy, or removes it | the downloaded file, settings, `--install`, `--uninstall` | — | `core/setup`, `shell/setup`, `shell/views/setup`, `shell/site`, `shell/install` |
 | Stay up to date | Releases of this repository | pill, About | `general.updates` | `core/release`, `shell/update` |
 | Set it up | Welcome, settings, search in settings, a file for another PC | first run | `general.welcomed` | `shell/views/welcome`, `shell/views/settings` |
 

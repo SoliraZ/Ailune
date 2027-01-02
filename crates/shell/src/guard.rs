@@ -53,6 +53,32 @@ pub fn give_back() {
     }
 }
 
+/// The same, and wait until Windows has its taskbar again, but not for longer than that. Says whether it has. Explorer may
+/// be down, just starting or hanging: then the note of what the user had is still needed.
+pub fn given_back(time: Duration) -> bool {
+    let mut first = true;
+    returns(time, taskbar::hidden, move || {
+        if std::mem::take(&mut first) || taskbar::main_bar() != 0 {
+            give_back();
+        }
+    })
+}
+fn returns(time: Duration, hidden: impl Fn() -> bool + Clone + Send + 'static, mut give: impl FnMut() + Send + 'static) -> bool {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (since, still) = (Instant::now(), hidden.clone());
+    // On a thread of its own, as an Explorer that hangs never answers.
+    util::thread("give back", move || loop {
+        give();
+        if !still() || since.elapsed() >= time {
+            let _ = tx.send(());
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    });
+    let _ = rx.recv_timeout(time);
+    !hidden()
+}
+
 /// The guard itself.
 pub fn watch(pid: u32) {
     let before = crashes();
@@ -85,7 +111,7 @@ pub fn watch(pid: u32) {
     put_back();
     let row = end.and_then(|(code, lived)| again(code, lived, before));
     if let (Some(row), false, Ok(exe)) = (row, running(), std::env::current_exe()) {
-        let _ = Command::new(exe).env(CRASHES, row.to_string()).spawn();
+        let _ = Command::new(exe).args(crate::install::to_run()).env(CRASHES, row.to_string()).spawn();
         return;
     }
     // Explorer itself may be down, or just starting. Wait until there is a taskbar to give back.
@@ -102,7 +128,8 @@ fn name() -> HSTRING {
     let id = util::data_dir().to_string_lossy().to_lowercase().bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
     HSTRING::from(format!("Local\\AiluneShell-{id:016x}"))
 }
-fn running() -> bool {
+/// Whether any copy is using this data folder.
+pub fn running() -> bool {
     unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, &name()).map(|m| CloseHandle(m)).is_ok() }
 }
 /// `true` when this is the only instance using this data folder.
@@ -130,7 +157,32 @@ pub fn ended(pid: u32, time: Duration) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
+    use std::sync::Arc;
 
+    #[test]
+    fn waits_for_explorer_but_not_for_ever() {
+        let given = |after: u32, hangs: bool| {
+            let asked = Arc::new(AtomicU32::new(0));
+            let (a, b) = (asked.clone(), asked.clone());
+            let since = Instant::now();
+            let back = returns(
+                Duration::from_millis(700),
+                move || a.load(SeqCst) < after,
+                move || {
+                    if hangs {
+                        std::thread::sleep(Duration::from_secs(5));
+                    }
+                    b.fetch_add(1, SeqCst);
+                },
+            );
+            (back, since.elapsed() < Duration::from_secs(4))
+        };
+        assert_eq!(given(0, false), (true, true), "it was never hidden");
+        assert_eq!(given(3, false), (true, true), "Explorer has just started again");
+        assert_eq!(given(u32::MAX, false), (false, true), "there is no Explorer");
+        assert_eq!(given(1, true), (false, true), "it does not answer");
+    }
     #[test]
     fn only_a_crash_that_did_not_come_at_once_is_followed_by_a_new_start() {
         let (soon, late) = (Duration::from_secs(5), Duration::from_secs(300));

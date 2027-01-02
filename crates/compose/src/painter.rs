@@ -46,6 +46,7 @@ fn turned(glyph: char) -> char {
         '\u{e76b}' => '\u{e76c}',
         '\u{e76c}' => '\u{e76b}',
         '\u{e72b}' => '\u{e72a}',
+        '\u{e72a}' => '\u{e72b}',
         g => g,
     }
 }
@@ -352,6 +353,13 @@ pub struct Painter<'a> {
     signs: Cell<Option<Signs>>,
 }
 
+/// Colours that run into each other along a line, which is given in the measure of the picture they are in.
+pub struct Blend<'a> {
+    pub stops: &'a [(f32, Color)],
+    pub from: (f32, f32),
+    pub to: (f32, f32),
+}
+
 /// The drawing, in SVG, of those glyphs that are not taken from the icon font.
 pub type Signs = fn(char) -> Option<&'static str>;
 
@@ -599,6 +607,34 @@ impl<'a> Painter<'a> {
             self.dc.DrawTextLayout(v2(a.x, a.y), &l, &b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT | clip);
         }
     }
+    /// Text broken into lines that are each `line` high, however high its letters are: a text that changes its script stays
+    /// where the design has it. Returns how high all of them are.
+    pub fn lines(&self, s: &str, a: Rect, t: TextStyle, line: f32) -> f32 {
+        let sh = &self.gfx.shared;
+        let t = TextStyle { wrap: true, ..t };
+        let Ok((f, rtl)) = sh.text_format(s, t, self.mirrored) else { return 0.0 };
+        let (at, utf) = (self.at(a), shown(s, self.zero(), rtl).encode_utf16().collect::<Vec<u16>>());
+        unsafe {
+            let Ok(l) = sh.dwrite.CreateTextLayout(&utf, &f, at.w, 1e4) else { return 0.0 };
+            let _ = l.SetTypography(&sh.tabular, DWRITE_TEXT_RANGE { startPosition: 0, length: utf.len() as u32 });
+            // The letters stand in the middle of the line, as a browser sets them.
+            let _ = l.SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, line, line / 2.0 + t.size * 0.36);
+            let mut m = DWRITE_TEXT_METRICS::default();
+            let high = if l.GetMetrics(&mut m).is_ok() { m.lineCount as f32 * line } else { line };
+            if let Some(cut) = sh.cut.borrow_mut().as_mut().filter(|_| high > a.h + 0.5 || m.width > a.w + 0.5) {
+                cut.insert(s.to_string());
+            }
+            if let Some(b) = self.brush(t.color).filter(|_| self.sees(a)) {
+                self.dc.DrawTextLayout(v2(at.x, at.y), &l, &b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+            }
+            high
+        }
+    }
+    /// How high `lines` gets in this width.
+    pub fn lines_high(&self, s: &str, size: f32, weight: u16, w: f32, line: f32) -> f32 {
+        let one = self.gfx.shared.measured(s, size, weight, None, self.zero()).1.max(1.0);
+        (self.height(s, size, weight, w) / one).round().max(1.0) * line
+    }
     /// What somebody has typed or copied: whole, with the digits it has, and from the side where the layout begins. It is laid
     /// out just as `caret_at` and `pieces` see it, so a space at the end counts too.
     pub fn typed(&self, s: &str, a: Rect, size: f32, weight: u16, col: Color, rtl: bool) {
@@ -622,19 +658,14 @@ impl<'a> Painter<'a> {
     pub fn draw_signs(&self, signs: Signs) {
         self.signs.set(Some(signs));
     }
-    /// A drawing of paths, filled, in a square of `side` around the middle of `a`.
-    fn drawing(&self, svg: &str, a: Rect, side: f32, b: &ID2D1SolidColorBrush) {
-        let a = self.at(a);
-        // On a whole pixel, so that what is straight in it stays sharp.
-        let snap = |v: f32| (v * self.scale).round() / self.scale;
-        let (x, y, k) = (snap(a.cx() - side / 2.0), snap(a.cy() - side / 2.0), side / VIEW_BOX);
-        let at = |p: (f32, f32)| v2(x + p.0 * k, y + p.1 * k);
-        let geometry = self.path(|s| unsafe {
+    /// The outlines of a drawing, each point of it sent through `at`. `k`: how much larger that makes it.
+    fn outlines(&self, all: impl Iterator<Item = Seg>, k: f32, at: impl Fn((f32, f32)) -> Vector2) -> Option<ID2D1PathGeometry1> {
+        self.path(|s| unsafe {
             // As SVG does it: a hole is what is drawn the other way round.
             s.SetFillMode(D2D1_FILL_MODE_WINDING);
             let mut open = false;
             let mut start = (0.0, 0.0);
-            for seg in crate::svg::paths(svg).flat_map(crate::svg::outline) {
+            for seg in all {
                 // What follows a closed figure without a move begins where that one did.
                 if !open && !matches!(seg, Seg::Move(_) | Seg::Close) {
                     s.BeginFigure(at(start), D2D1_FIGURE_BEGIN_FILLED);
@@ -669,9 +700,66 @@ impl<'a> Painter<'a> {
             if open {
                 s.EndFigure(D2D1_FIGURE_END_CLOSED);
             }
-        });
-        if let Some(g) = geometry {
+        })
+    }
+    /// A drawing of paths, filled, in a square of `side` around the middle of `a`.
+    fn drawing(&self, svg: &str, a: Rect, side: f32, b: &ID2D1SolidColorBrush) {
+        let a = self.at(a);
+        // On a whole pixel, so that what is straight in it stays sharp.
+        let snap = |v: f32| (v * self.scale).round() / self.scale;
+        let (x, y, k) = (snap(a.cx() - side / 2.0), snap(a.cy() - side / 2.0), side / VIEW_BOX);
+        let all = crate::svg::paths(svg).flat_map(crate::svg::outline);
+        if let Some(g) = self.outlines(all, k, |p| v2(x + p.0 * k, y + p.1 * k)) {
             unsafe { self.dc.FillGeometry(&g, b, None) }
+        }
+    }
+    /// One path of a picture with a side of 100, in the square `a`, filled and then lined with blends. `turns`: it faces
+    /// the other way where one reads from right to left. Such a path has no arcs.
+    pub fn figure(&self, d: &str, a: Rect, turns: bool, fill: Option<&Blend>, line: Option<(f32, &Blend)>) {
+        let turned = turns && self.mirrored;
+        let (a, k) = (self.at(a), a.w / 100.0);
+        let at = |p: (f32, f32)| (a.x + if turned { 100.0 - p.0 } else { p.0 } * k, a.y + p.1 * k);
+        let Some(g) = self.outlines(crate::svg::outline(d).into_iter(), k, |p| v2(at(p).0, at(p).1)) else { return };
+        let brush = |b: &Blend| self.gradient(b.stops, at(b.from), at(b.to));
+        unsafe {
+            if let Some(b) = fill.and_then(brush) {
+                self.dc.FillGeometry(&g, &b, None)
+            }
+            if let Some((w, b)) = line.and_then(|(w, b)| Some((w, brush(b)?))) {
+                self.dc.DrawGeometry(&g, &b, w * k, None)
+            }
+        }
+    }
+    /// What `draw` paints, cut off where the path ends that `figure` would draw.
+    pub fn within_figure(&self, d: &str, a: Rect, draw: impl FnOnce()) {
+        let (a, k) = (self.at(a), a.w / 100.0);
+        let g = self.outlines(crate::svg::outline(d).into_iter(), k, |p| v2(a.x + p.0 * k, a.y + p.1 * k));
+        self.within(g.and_then(|g| g.cast().ok()), draw)
+    }
+    /// The same with a box that has round corners.
+    pub fn within_round(&self, a: Rect, radius: f32, draw: impl FnOnce()) {
+        let a = self.at(a);
+        let g = unsafe { self.gfx.factory.CreateRoundedRectangleGeometry(&D2D1_ROUNDED_RECT { rect: r(a), radiusX: radius, radiusY: radius }) };
+        self.within(g.ok().and_then(|g| g.cast().ok()), draw)
+    }
+    /// Draws nothing where the shape could not be made.
+    fn within(&self, mask: Option<ID2D1Geometry>, draw: impl FnOnce()) {
+        let Some(mask) = mask else { return };
+        let all = D2D_RECT_F { left: f32::MIN, top: f32::MIN, right: f32::MAX, bottom: f32::MAX };
+        let same = Matrix3x2 { M11: 1.0, M12: 0.0, M21: 0.0, M22: 1.0, M31: 0.0, M32: 0.0 };
+        let mut layer = D2D1_LAYER_PARAMETERS1 {
+            contentBounds: all,
+            geometricMask: std::mem::ManuallyDrop::new(Some(mask)),
+            maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+            maskTransform: same,
+            opacity: 1.0,
+            ..Default::default()
+        };
+        unsafe {
+            self.dc.PushLayer(&layer, None);
+            draw();
+            self.dc.PopLayer();
+            std::mem::ManuallyDrop::drop(&mut layer.geometricMask);
         }
     }
     /// A glyph from the system icon font, or its drawing, centred in `a`.

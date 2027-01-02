@@ -7,6 +7,7 @@ pub mod menu;
 pub mod note;
 pub mod quick;
 pub mod settings;
+pub mod setup;
 pub mod start;
 pub mod switcher;
 pub mod update;
@@ -16,6 +17,8 @@ pub mod widgets;
 use crate::state::*;
 use crate::ui::{Ctx, Ui};
 use smooth_compose::painter::Shared;
+use smooth_core::color::{Color, Palette};
+use smooth_core::Rect;
 
 /// Parts of the state. A view is painted again only when one of its parts changed.
 pub mod topic {
@@ -74,6 +77,7 @@ pub fn title(st: &State, w: &What) -> String {
         What::Carried(w) => st.wins.iter().find(|x| x.hwnd == *w).map_or(String::new(), |x| x.title.clone()),
         What::Settings(_) => tr("Settings").into(),
         What::Welcome(_) => smooth_core::APP.into(),
+        What::Setup(s) => setup::said(s),
         What::Switcher => tr("Switch windows").into(),
         What::Menu(Menu::Uninstall(id)) => menu::question(st, id),
         What::Menu(Menu::End(p)) => menu::ending(st, p),
@@ -126,6 +130,7 @@ pub fn topics(w: &What) -> u32 {
         What::Menu(_) => VIEW,
         What::Tip(_) => 0,
         What::Note => NOTES | ICONS,
+        What::Setup(_) => VIEW,
         What::Settings(_) | What::Welcome(_) => VIEW | EDIT | ICONS | UPDATE | PLAYERS,
     }
 }
@@ -194,6 +199,7 @@ pub fn key(st: &State, w: &What, monitor: isize) -> Key {
         What::Settings(_) if settings::finding(st) => ("settings".into(), "find".into()),
         What::Settings(p) => ("settings".into(), format!("{p:?}")),
         What::Tip(_) => ("tip".into(), String::new()),
+        What::Setup(s) => (format!("setup{:?}", std::mem::discriminant(s)), String::new()),
         w => (format!("{w:?}"), String::new()),
     };
     Key { shell, content }
@@ -221,12 +227,19 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Tip(t) => (sh.measure(t, 12.5, 400, None).0.min(640.0).ceil() + 22.0 + if swatch(t).is_some() { 22.0 } else { 0.0 }, 30.0),
         What::Settings(_) => (settings::W.min(ctx.w - 24.0), settings::H.min(ctx.h - 90.0)),
         What::Welcome(_) => welcome::SIZE,
+        What::Setup(_) => setup::SIZE,
     }
 }
 
 /// Whether one simply takes the place of the other, as colours under a moving pointer do.
 pub fn flows(a: &What, b: &What) -> bool {
-    matches!((a, b), (What::Tip(a), What::Tip(b)) if swatch(a).is_some() && swatch(b).is_some())
+    use smooth_core::setup::Step::Confirm;
+    match (a, b) {
+        (What::Tip(a), What::Tip(b)) => swatch(a).is_some() && swatch(b).is_some(),
+        // Another answer to the same question.
+        (What::Setup(a), What::Setup(b)) => matches!((a, b), (Confirm { .. }, Confirm { .. })),
+        _ => false,
+    }
 }
 /// A tip that names a colour shows it too.
 fn swatch(t: &str) -> Option<smooth_core::color::Color> {
@@ -241,14 +254,24 @@ pub fn radius(st: &State, what: &What, (w, h): (f32, f32)) -> f32 {
         What::Carried(_) => 15.0,
         What::Tip(_) => 11.0,
         What::Widget(_) | What::Weather | What::Calendar | What::Windows(_) | What::Note => 24.0,
+        What::Setup(_) => setup::ROUND,
         _ => 28.0,
     };
     round * st.cfg.look.corners / 100.0
 }
 
-/// Quick settings and the bar have signs of their own, the rest those of the icon font.
+/// The frame of the keyboard: its colour, place and corners. It goes around what is drawn, and in the window that installs
+/// a little further out, as its buttons are large and few.
+pub fn focus(pal: &Palette, w: &What, r: Rect, q: f32) -> (Color, Rect, f32) {
+    match w {
+        What::Setup(_) => (pal.chosen, r.inset(-5.0, -5.0), q + 5.0),
+        _ => (pal.text, r, q),
+    }
+}
+
+/// Quick settings, the bar and the window that installs have signs of their own, the rest those of the icon font.
 fn signs(ui: &Ui, w: &What) {
-    if matches!(w, What::Island(_) | What::Quick(_)) {
+    if matches!(w, What::Island(_) | What::Quick(_) | What::Setup(_)) {
         ui.p.draw_signs(crate::signs::of);
     }
 }
@@ -281,6 +304,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         }
         What::Settings(p) => settings::draw(ui, *p),
         What::Welcome(n) => welcome::draw(ui, *n),
+        What::Setup(s) => setup::draw(ui, s),
     }
 }
 

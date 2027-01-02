@@ -4,7 +4,9 @@ use smooth_compose::Bitmap;
 use smooth_core::agents::{Agent, Maker, Phase};
 use smooth_core::calendars::{self, Day};
 use smooth_core::color::{Color, Contrast, Palette, Wall};
-use smooth_core::config::{Agents, Animations, AppsOn, AtRest, Border, Calendar, Config, Corner, DateShows, Hide, Island, Previews, Profile, Saving, Several, Tool, TrayDrop};
+use smooth_core::config::{
+    Agents, Animations, AppsOn, AtRest, Border, Calendar, Config, Corner, DateShows, Hide, Island, MotionSpeed, MotionStyle, Previews, Profile, Saving, Several, Theme, Tool, TrayDrop,
+};
 use smooth_core::date::{countdown, Date};
 use smooth_core::edit::TextBox;
 use smooth_core::feeds::{Town, Weather};
@@ -14,11 +16,13 @@ use smooth_core::ics::Event;
 use smooth_core::jumps::Group;
 use smooth_core::lyrics::{self, Line};
 use smooth_core::release::{Release, Version};
+use smooth_core::setup::{Do, Step};
 use smooth_core::start::{Folder, StartPins, Tile};
 use smooth_core::stash::{Sort, Stash};
 use smooth_core::store::{OwnEvent, ScreenTime, Todo};
 use smooth_core::tasks::{Aside, Task};
 use smooth_core::usage::Plan;
+use smooth_motion::{Motion, Speed, Style};
 use smooth_platform as os;
 use smooth_platform::image::Pixels;
 use std::cell::{Cell, RefCell};
@@ -59,6 +63,8 @@ pub enum What {
     Note,
     Settings(Page),
     Welcome(u8),
+    /// Installing and removing the program, in a window of its own.
+    Setup(Step),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -243,6 +249,8 @@ impl Act {
 #[derive(Clone)]
 pub enum Act {
     None,
+    /// A button of the window that installs and removes.
+    Setup(Do),
     Open(What),
     Toggle(What),
     Close,
@@ -1010,6 +1018,33 @@ impl State {
     /// Whether nothing is meant to shine through the panels: chosen so, no transparency in Windows, or power is saved.
     pub fn opaque(&self) -> bool {
         !self.look.transparency || self.cfg.look.glass == smooth_core::config::Glass::Solid || self.saving()
+    }
+    /// Whether it is dark, and the accent that was chosen instead of that of the wallpaper.
+    pub fn chosen_colours(&self) -> (bool, Option<Color>) {
+        let dark = match self.cfg.look.theme {
+            Theme::Dark => true,
+            Theme::Light => false,
+            Theme::Auto => self.look.dark,
+        };
+        let picked = match self.cfg.look.accent.as_str() {
+            "windows" => self.look.accent.map(|c| smooth_core::color::readable(smooth_core::color::rgb(c))),
+            // The file can say any colour, also one that would be lost on dark glass.
+            c => Color::parse(c).map(|c| if dark { smooth_core::color::readable(c) } else { c }),
+        };
+        (dark, picked)
+    }
+    /// How things move.
+    pub fn motion(&self) -> Motion {
+        let look = &self.cfg.look;
+        Motion {
+            style: if look.style == MotionStyle::Calm || self.saving() { Style::Calm } else { Style::Springy },
+            speed: match look.speed {
+                MotionSpeed::Relaxed => Speed::Relaxed,
+                MotionSpeed::Normal => Speed::Normal,
+                MotionSpeed::Snappy => Speed::Snappy,
+            },
+            reduced: !self.moves(),
+        }
     }
     /// The colours for everything, made anew from the wallpapers.
     pub fn colour(&mut self, dark: bool, picked: Option<Color>) {

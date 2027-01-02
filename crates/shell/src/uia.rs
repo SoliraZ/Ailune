@@ -7,9 +7,9 @@
 #![allow(non_upper_case_globals)]
 use crate::app::App;
 use crate::overlay::Slot;
-use crate::state::{Act, Field, What};
-use crate::surface::Place;
-use crate::ui::Role;
+use crate::state::{Act, Field, State, What};
+use crate::surface::{Place, Surface};
+use crate::ui::{Role, UNKNOWN};
 use crate::win::{self, Ev};
 use smooth_core::config::Island;
 use smooth_core::Rect;
@@ -109,39 +109,44 @@ pub fn decode(id: usize) -> Option<(Slot, Place)> {
     Some((slot, place))
 }
 
+/// One surface with the places on it.
+fn add(out: &mut Snap, st: &State, slot: Slot, f: &Surface, scale: f32) {
+    let group = surface_no(slot) << 20 | GROUP;
+    let px = |r: Rect| crate::surface::px(r, scale);
+    let node = Node { id: group, parent: 0, name: crate::views::title(st, &f.what), role: None, r: px(f.rect), value: 0.0, text: None, secret: false, hidden: false };
+    out.nodes.push(node.clone());
+    for p in f.page.order() {
+        let (Some(spot), Some(r)) = (f.page.spot(p), f.page.place(p)) else { continue };
+        let field = match spot.act {
+            Act::Field(x) => Some(x),
+            _ => None,
+        };
+        let id = encode(slot, p);
+        if field.is_some() && field == st.field {
+            out.focus = id;
+        }
+        let hidden = !f.page.in_view(p, r);
+        out.nodes.push(Node {
+            id,
+            parent: group,
+            name: if spot.detail.is_empty() { spot.label.clone() } else { format!("{}, {}", spot.label, spot.detail) },
+            role: Some(spot.role),
+            r: px(r.offset(f.rect.x, f.rect.y)),
+            value: spot.value,
+            text: field.map(|x| if x == Field::WifiPassword { String::new() } else { st.draft(x).to_string() }),
+            secret: field == Some(Field::WifiPassword),
+            hidden,
+        });
+    }
+}
 /// Copy what is shown now.
 pub fn publish(a: &App) {
     let all = a.screens.iter().map(|s| {
         let mut out = Snap { origin: (s.m.x, s.m.y), ..Default::default() };
         let slots = [Slot::Menu, Slot::Sheet, Slot::Pop, Slot::Note].into_iter().chain(s.bar.iter().map(|b| Slot::Bar(b.0)));
         for slot in slots {
-            let Some(f) = s.surface(slot).filter(|_| !matches!(slot, Slot::Bar(i) if !s.side.shows(i))) else { continue };
-            let group = surface_no(slot) << 20 | GROUP;
-            let px = |r: Rect| crate::surface::px(r, s.scale);
-            let node = Node { id: group, parent: 0, name: crate::views::title(&a.st, &f.what), role: None, r: px(f.rect), value: 0.0, text: None, secret: false, hidden: false };
-            out.nodes.push(node.clone());
-            for p in f.page.order() {
-                let (Some(spot), Some(r)) = (f.page.spot(p), f.page.place(p)) else { continue };
-                let field = match spot.act {
-                    Act::Field(x) => Some(x),
-                    _ => None,
-                };
-                let id = encode(slot, p);
-                if field.is_some() && field == a.st.field {
-                    out.focus = id;
-                }
-                let hidden = !f.page.in_view(p, r);
-                out.nodes.push(Node {
-                    id,
-                    parent: group,
-                    name: if spot.detail.is_empty() { spot.label.clone() } else { format!("{}, {}", spot.label, spot.detail) },
-                    role: Some(spot.role),
-                    r: px(r.offset(f.rect.x, f.rect.y)),
-                    value: spot.value,
-                    text: field.map(|x| if x == Field::WifiPassword { String::new() } else { a.st.draft(x).to_string() }),
-                    secret: field == Some(Field::WifiPassword),
-                    hidden,
-                });
+            if let Some(f) = s.surface(slot).filter(|_| !matches!(slot, Slot::Bar(i) if !s.side.shows(i))) {
+                add(&mut out, &a.st, slot, f, s.scale);
             }
         }
         if let Some((_, slot, p)) = a.focus.filter(|f| f.0 == s.input) {
@@ -164,13 +169,26 @@ pub fn publish(a: &App) {
         CHOSEN.set(chosen);
     }
 }
+/// Copy a window that is no screen and has a single surface.
+pub fn publish_in(win: isize, origin: (i32, i32), st: &State, slot: Slot, f: &Surface, scale: f32, focus: Option<Place>) {
+    let mut out = Snap { origin, ..Default::default() };
+    add(&mut out, st, slot, f, scale);
+    out.focus = focus.map_or(0, |p| encode(slot, p));
+    SNAPS.with_borrow_mut(|s| s.insert(win, Rc::new(out)));
+}
 /// Say something that has no place of its own, such as a notification.
 pub fn announce(a: &App, text: &str) {
     if text.is_empty() || !listening() {
         return;
     }
     if let Some(s) = a.screens.iter().find(|s| s.m.id == a.st.monitor) {
-        let root: IRawElementProviderSimple = Root { win: s.input }.into();
+        announce_in(s.input, text);
+    }
+}
+/// The same in a window that is no screen.
+pub fn announce_in(win: isize, text: &str) {
+    if listening() {
+        let root: IRawElementProviderSimple = Root { win }.into();
         unsafe {
             let _ = UiaRaiseNotificationEvent(&root, NotificationKind_Other, NotificationProcessing_ImportantMostRecent, &BSTR::from(text), &BSTR::from("ailune"));
         }
@@ -184,6 +202,12 @@ pub fn focused(a: &App) {
     let Some((win, slot, p)) = a.focus else { return };
     if listening() {
         publish(a);
+        focused_in(win, slot, p);
+    }
+}
+/// The same in a window that is no screen, after `publish_in`.
+pub fn focused_in(win: isize, slot: Slot, p: Place) {
+    if listening() {
         let it: IRawElementProviderSimple = Item { win, id: encode(slot, p) }.into();
         unsafe {
             let _ = UiaRaiseAutomationEvent(&it, UIA_AutomationFocusChangedEventId);
@@ -315,12 +339,12 @@ impl IRawElementProviderSimple_Impl for Item_Impl {
         Ok(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading)
     }
     fn GetPatternProvider(&self, p: UIA_PATTERN_ID) -> Result<IUnknown> {
-        let role = self.get(|n| n.role)?;
+        let (role, told) = self.get(|n| (n.role, n.value != UNKNOWN))?;
         match (p, role) {
             (UIA_InvokePatternId, Some(Role::Button | Role::Radio(_))) => IInvokeProvider::from(self.again()).cast(),
             (UIA_TogglePatternId, Some(Role::Toggle(_))) => IToggleProvider::from(self.again()).cast(),
             (UIA_SelectionItemPatternId, Some(Role::Radio(_))) => ISelectionItemProvider::from(self.again()).cast(),
-            (UIA_RangeValuePatternId, Some(Role::Slider | Role::Progress)) => IRangeValueProvider::from(self.again()).cast(),
+            (UIA_RangeValuePatternId, Some(Role::Slider | Role::Progress)) if told => IRangeValueProvider::from(self.again()).cast(),
             (UIA_ValuePatternId, Some(Role::Field)) => IValueProvider::from(self.again()).cast(),
             _ => nothing(),
         }

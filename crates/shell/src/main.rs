@@ -14,7 +14,9 @@ mod overlay;
 mod pick;
 mod render;
 mod search;
+mod setup;
 mod signs;
+mod site;
 mod start;
 mod state;
 mod surface;
@@ -25,18 +27,23 @@ mod update;
 mod views;
 mod win;
 
+use install::RUN_HERE;
+use smooth_core::release::Version;
+use smooth_core::setup::Step;
 use smooth_platform::{taskbar, util};
 use std::time::{Duration, Instant};
 use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
 use windows::Win32::UI::HiDpi::*;
 
 const HELP: &str = "ailune [option]
-  (nothing)     start, or open the settings of the running copy
+  (nothing)     the installed copy: start, or open the settings of the running one
+                any other copy: offer to install it
+  --run         start a copy that is not installed for real, without installing it
   --try         start beside the Windows taskbar: nothing is hidden, no keys are taken
   --quit        end the running copy
   --restore     bring the Windows taskbar back
-  --install     copy to your programs, with a shortcut
-  --uninstall   remove that copy
+  --install     install this copy to your programs, with a shortcut
+  --uninstall   ask about removing that copy
   --version";
 
 /// How long to wait for Explorer where there is nothing else to do.
@@ -50,16 +57,11 @@ fn main() {
         // A program without a console can still write to the one it was started from.
         let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
     }
-    let end = |r: windows::core::Result<()>| {
-        if let Err(e) = r {
-            install::failed(&e);
-            std::process::exit(1);
-        }
-    };
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     smooth_core::i18n::set_language(util::system_look().language);
     match first {
-        "" | "--try" => run(first == "--try"),
+        "" if !install::installed() => setup::start(Step::first(install::found_there(), Version::own())),
+        "" | RUN_HERE | "--try" => run(first == "--try"),
         "--render" => {
             if let Err(e) = render::run(&args[1..]) {
                 eprintln!("{e}");
@@ -76,10 +78,10 @@ fn main() {
                 guard::ended(pid, Duration::from_secs(10));
             }
         }
-        "--install" => end(install::install()),
-        "--uninstall" => end(install::uninstall()),
+        "--install" => setup::start(Step::asked_to_install(install::found_there(), Version::own())),
+        "--uninstall" => setup::start(Step::Confirm { all: false }),
         "--ailune-statusline" => install::claude_line(),
-        "--version" => println!("{}", smooth_core::release::answer_to_version(smooth_core::release::Version::own())),
+        "--version" => println!("{}", smooth_core::release::answer_to_version(Version::own())),
         "--help" | "-h" | "/?" => println!("{HELP}"),
         other => {
             eprintln!("unknown option: {other}\n{HELP}");

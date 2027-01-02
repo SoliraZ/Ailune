@@ -763,6 +763,24 @@ pub fn sha256(b: &[u8]) -> String {
     let ok = unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, b, &mut sum) }.is_ok();
     sum.iter().filter(|_| ok).map(|b| format!("{b:02x}")).collect()
 }
+/// The version a program carries in its resources: its first three numbers.
+pub fn file_version(path: &Path) -> Option<smooth_core::release::Version> {
+    use windows::Win32::Storage::FileSystem::*;
+    let name = HSTRING::from(path.as_os_str());
+    unsafe {
+        let mut all = vec![0u8; GetFileVersionInfoSizeW(&name, None) as usize];
+        if all.is_empty() {
+            return None;
+        }
+        GetFileVersionInfoW(&name, None, all.len() as u32, all.as_mut_ptr() as _).ok()?;
+        let (mut at, mut n) = (std::ptr::null_mut(), 0);
+        if !VerQueryValueW(all.as_ptr() as _, w!("\\"), &mut at, &mut n).as_bool() || (n as usize) < size_of::<VS_FIXEDFILEINFO>() {
+            return None;
+        }
+        let v = (at as *const VS_FIXEDFILEINFO).read_unaligned();
+        Some(smooth_core::release::Version(v.dwFileVersionMS >> 16, v.dwFileVersionMS & 0xffff, v.dwFileVersionLS >> 16))
+    }
+}
 pub fn file_stem(path: &str) -> String {
     std::path::Path::new(path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }

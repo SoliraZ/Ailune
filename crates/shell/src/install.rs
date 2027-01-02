@@ -1,29 +1,27 @@
 //! Everything written outside the data folder: starting with Windows, the installed copy, and
 //! the connection to Claude Code. All of it belongs to the current user and can be undone.
-use crate::win::{call, Call};
+use crate::guard;
+use crate::site::{self, Site, APPROVED, REMOVE, RUN};
+use crate::win::{self, call, Call};
 use smooth_core::i18n::{pair, tr};
+use smooth_core::setup::{Data, Found, Trouble};
 use smooth_core::store::write_atomic;
 use smooth_core::APP;
-use smooth_platform::{apps, taskbar, util};
+use smooth_platform::{apps, util};
 use std::io::{Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use windows::core::{Error, HSTRING};
-use windows::Win32::Foundation::E_FAIL;
+use windows::Win32::Foundation::{ERROR_PATH_NOT_FOUND, E_FAIL};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::Registry::HKEY_CURRENT_USER;
 use windows::Win32::System::Threading::{CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, DETACHED_PROCESS};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 type Done = windows::core::Result<()>;
-
-const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-/// Task Manager's switch for it.
-const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-const REMOVE: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Ailune";
-const EXE: &str = "ailune.exe";
 
 fn exe() -> PathBuf {
     found(std::env::current_exe().unwrap_or_default(), std::process::id())
@@ -49,17 +47,26 @@ pub fn autostart() -> bool {
     let off = util::reg_bytes(HKEY_CURRENT_USER, APPROVED, APP).is_some_and(|b| b.first().is_some_and(|b| b & 1 != 0));
     !off && util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some_and(|e| starts(&e))
 }
-/// The copy that was to start with Windows is gone or lies elsewhere now: then it is this one. Another copy that is
-/// still there was chosen, and stays.
+/// What Windows is to start: this program, and for real.
+fn entry(exe: &Path, how: Option<&str>) -> String {
+    let path = format!("\"{}\"", exe.display());
+    how.map_or(path.clone(), |how| format!("{path} {how}"))
+}
+/// Whether the entry has to become the one of this program. It does when what it starts is gone or lies elsewhere now, or
+/// when it is this program without the word that starts it for real. Another copy that is still there was chosen, and stays.
+fn mends(entry: &str, ours: &str) -> bool {
+    !starts(entry) || ours != entry && ours.strip_suffix(RUN_HERE).is_some_and(|plain| plain.trim_end().eq_ignore_ascii_case(entry.trim()))
+}
 pub fn mend_autostart() {
-    if util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some_and(|e| !starts(&e)) {
-        let _ = util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{}\"", exe().display()));
+    let ours = entry(&exe(), to_run());
+    if util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some_and(|e| mends(&e, &ours)) {
+        let _ = util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &ours);
     }
 }
 pub fn set_autostart(on: bool) -> Done {
     util::reg_delete(HKEY_CURRENT_USER, APPROVED, APP);
     if on {
-        util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{}\"", exe().display()))
+        util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &entry(&exe(), to_run()))
     } else {
         util::reg_delete(HKEY_CURRENT_USER, RUN, APP);
         Ok(())
@@ -75,117 +82,139 @@ fn home() -> PathBuf {
 fn shortcut() -> PathBuf {
     folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\Ailune.lnk")
 }
-
-/// Ask the running copy to leave, and wait until its file is free.
-fn stop(file: &Path) -> Done {
-    call(Call::Quit);
-    for _ in 0..60 {
-        if !file.exists() || std::fs::OpenOptions::new().write(true).open(file).is_ok() {
-            return Ok(());
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    Err(wrong(tr("Smooth is still running")))
+/// The real places on this computer.
+fn on_site<T>(does: impl FnOnce(&Site) -> T) -> T {
+    does(&Site {
+        home: home(),
+        shortcut: shortcut(),
+        data: util::data_dir(),
+        chosen: std::env::var_os("AILUNE_HOME").is_some(),
+        registry: &site::OfUser,
+        link: &|at, to| apps::write_link(at, &to.to_string_lossy(), "", tr("A shell for Windows 11")),
+        stop: &stop,
+        give_back: &|| guard::given_back(Duration::from_secs(10)),
+    })
 }
 
+/// Ask the running copy to leave, and wait until it has. Says whether it did.
+fn stop() -> bool {
+    let there = win::running().and_then(|(pid, trial)| util::process_path(pid).map(|exe| (PathBuf::from(exe), trial)));
+    if let Some(pid) = call(Call::Quit) {
+        guard::ended(pid, Duration::from_secs(10));
+    }
+    // One that is about to end no longer answers.
+    let since = Instant::now();
+    while guard::running() && since.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let gone = !guard::running();
+    if let Some(there) = there.filter(|_| gone) {
+        *LEFT.lock().unwrap() = Some(there);
+    }
+    gone
+}
+/// The copy that had to leave, and whether it ran beside the taskbar.
+static LEFT: Mutex<Option<(PathBuf, bool)>> = Mutex::new(None);
+/// Nothing came of it: the copy that had to leave comes back as it was.
+pub fn come_back() {
+    let left = LEFT.lock().unwrap().take();
+    // Somebody may have started it again in the meantime.
+    if let Some((exe, trial)) = left.filter(|l| l.0.is_file() && !guard::running()) {
+        let _ = launch(&exe, how(&exe, &on_site(|s| s.exe()), trial));
+    }
+}
+/// What a copy has to be started with to run as it did.
+fn how(exe: &Path, installed: &Path, trial: bool) -> Option<&'static str> {
+    match trial {
+        true => Some("--try"),
+        false => (!site::same(exe, installed)).then_some(RUN_HERE),
+    }
+}
+
+/// Starts a copy that is not installed for real. Without it such a copy offers to install itself.
+pub const RUN_HERE: &str = "--run";
 /// Whether this is the installed copy, and not one that runs from where it was downloaded to.
 pub fn installed() -> bool {
-    exe() == home().join(EXE)
+    on_site(|s| s.sound() && site::same(&exe(), &s.exe()))
+}
+/// What this program has to be started with to run for real.
+pub fn to_run() -> Option<&'static str> {
+    (!installed()).then_some(RUN_HERE)
 }
 /// Install from inside the running program. A second process does it, as this one has to leave for the installed copy.
 pub fn begin() -> Done {
     Command::new(exe()).arg("--install").spawn().map(drop).map_err(wrong)
 }
+
+/// What is installed now.
+pub fn found_there() -> Found {
+    on_site(|s| s.found())
+}
 /// Copy this program to the user's programs, with a shortcut and an entry in Installed apps.
-pub fn install() -> Done {
-    // Shortcuts are written by a COM object.
-    unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()? };
-    let (from, to) = (exe(), home().join(EXE));
-    if from != to {
-        stop(&to)?;
-        std::fs::create_dir_all(home()).map_err(wrong)?;
-        std::fs::copy(&from, &to).map_err(wrong)?;
+pub fn install() -> Result<(), Trouble> {
+    // Shortcuts are written by a COM object. The thread may be ready for it already.
+    let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    on_site(|s| s.install(&exe(), env!("CARGO_PKG_VERSION")))
+}
+/// Start a program that goes on after this one, whatever started this one.
+fn launch(exe: &Path, arg: Option<&str>) -> Done {
+    let spawn = |flags: u32| Command::new(exe).args(arg).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(flags).spawn();
+    let base = CREATE_NEW_PROCESS_GROUP.0 | DETACHED_PROCESS.0;
+    spawn(base | CREATE_BREAKAWAY_FROM_JOB.0).or_else(|_| spawn(base)).map(drop).map_err(wrong)
+}
+/// Start the installed copy. If it is running, it shows itself.
+pub fn open() -> Done {
+    match on_site(|s| s.sound().then(|| s.exe())) {
+        Some(exe) => launch(&exe, None),
+        // Windows would look for a program of that name elsewhere.
+        None => Err(Error::from_hresult(ERROR_PATH_NOT_FOUND.to_hresult())),
     }
-    let path = to.to_string_lossy();
-    apps::write_link(&shortcut(), &path, "", tr("A shell for Windows 11"))?;
-    let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
-    for (k, v) in [
-        ("DisplayName", APP),
-        ("DisplayVersion", env!("CARGO_PKG_VERSION")),
-        ("Publisher", "Ailune contributors"),
-        ("DisplayIcon", &path),
-        ("InstallLocation", &home().to_string_lossy()),
-        ("UninstallString", &format!("\"{path}\" --uninstall")),
-    ] {
-        util::reg_set_text(HKEY_CURRENT_USER, REMOVE, k, v)?;
-    }
-    for (k, v) in [("EstimatedSize", size), ("NoModify", 1), ("NoRepair", 1)] {
-        util::reg_set_u32(HKEY_CURRENT_USER, REMOVE, k, v)?;
-    }
-    if from != to {
-        // From now on Windows starts the installed copy, not the downloaded one.
-        if util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some() {
-            util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{path}\""))?;
-        }
-        let spawn = |flags: u32| Command::new(&to).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(flags).spawn();
-        let base = CREATE_NEW_PROCESS_GROUP.0 | DETACHED_PROCESS.0;
-        spawn(base | CREATE_BREAKAWAY_FROM_JOB.0).or_else(|_| spawn(base)).map_err(wrong)?;
-    }
-    Ok(())
+}
+/// Start this copy beside the taskbar.
+pub fn try_out() -> Done {
+    launch(&exe(), Some("--try"))
 }
 
 /// After an update: *Installed apps* in Windows should show the version that is there now.
 pub fn refresh() {
-    let to = home().join(EXE);
-    if exe() != to || util::reg_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion").is_none() {
-        return;
+    if installed() && util::reg_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion").is_some() {
+        let _ = on_site(|s| s.register(env!("CARGO_PKG_VERSION")));
     }
-    let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
-    let _ = util::reg_set_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion", env!("CARGO_PKG_VERSION"));
-    let _ = util::reg_set_u32(HKEY_CURRENT_USER, REMOVE, "EstimatedSize", size);
 }
 
-/// Undo all of it. Settings and lists are deleted only when the user says so.
-pub fn uninstall() -> Done {
-    let ask = |text: &str, kind| unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(APP), kind | MB_SETFOREGROUND) };
-    if ask(tr("Remove Smooth from this computer?"), MB_YESNO | MB_ICONQUESTION) != IDYES {
-        return Ok(());
-    }
-    let to = home().join(EXE);
-    call(Call::Quit);
-    std::thread::sleep(Duration::from_millis(1500));
-    taskbar::restore();
-    let undone = claude_undo().is_ok();
-    // While Smooth still runs us as the line it found, the user's own is not given back: keep what remembers it.
-    let released = release_smooth(&smooth_line(), &earlier_line());
-    if undone && released {
-        // Both were only there to give the status line back.
-        for f in [earlier_line(), before_us(&claude_settings())] {
-            let _ = std::fs::remove_file(f);
+/// Undo all of it. `all`: settings, notes and lists go too. The program itself is still there if it is the one that does
+/// this: `vanish` takes it away.
+pub fn uninstall(all: bool) -> Result<Data, Trouble> {
+    let first = || {
+        let undone = claude_undo().is_ok();
+        // While Smooth still runs us as the line it found, the user's own is not given back: keep what remembers it.
+        let released = release_smooth(&smooth_line(), &earlier_line());
+        if undone && released {
+            // Both were only there to give the status line back.
+            for f in [earlier_line(), before_us(&claude_settings())] {
+                let _ = std::fs::remove_file(f);
+            }
         }
+    };
+    on_site(|s| s.remove(all, installed(), &first))
+}
+/// What deletes a program that is running: it tries until the program has ended, this one file, and then its folder if
+/// nothing else is in it. The paths are handed over as variables, because a path may hold what means something to it.
+const GONE: &str = "AILUNE_GONE";
+const EMPTY: &str = "AILUNE_EMPTY";
+fn deletes_later(file: &Path, folder: &Path) -> Command {
+    let wait = format!("\"{}\" -n 2 127.0.0.1 >nul", util::system("ping.exe"));
+    let line = format!("/D /V:OFF /C \"for /L %i in (1,1,30) do @if exist \"%{GONE}%\" ({wait} & del /q \"%{GONE}%\" 2>nul) & rmdir \"%{EMPTY}%\" 2>nul\"");
+    let mut c = Command::new(util::system("cmd.exe"));
+    c.raw_arg(line).env(GONE, file).env(EMPTY, folder).current_dir(std::env::temp_dir()).creation_flags(CREATE_NO_WINDOW.0);
+    c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    c
+}
+/// After the uninstallation, when the last window is gone. A running program cannot delete itself.
+pub fn vanish() {
+    if installed() {
+        let _ = on_site(|s| deletes_later(&s.exe(), &s.home)).spawn();
     }
-    set_autostart(false)?;
-    let _ = std::fs::remove_file(shortcut());
-    crate::update::clean_beside(&to);
-    util::reg_delete_tree(HKEY_CURRENT_USER, REMOVE);
-    // A folder chosen by a variable may hold more than our files.
-    let ours = std::env::var_os("AILUNE_HOME").is_none() && util::data_dir().exists();
-    if ours && ask(tr("Delete your settings, notes and lists too?"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES {
-        let _ = std::fs::remove_dir_all(util::data_dir());
-    } else if ours {
-        smooth_core::store::forget(&util::data_dir());
-    }
-    ask(tr("Smooth has been removed."), MB_OK | MB_ICONINFORMATION);
-    if exe() == to {
-        // A running program cannot delete itself, so a command does it a moment later:
-        // this one file, and its folder if nothing else is in it.
-        let line = format!("/C ping -n 4 127.0.0.1 >nul & del /q \"{}\" & rmdir \"{}\"", to.display(), home().display());
-        Command::new(util::system("cmd.exe")).raw_arg(line).current_dir(std::env::temp_dir()).creation_flags(CREATE_NO_WINDOW.0).spawn().map_err(wrong)?;
-    } else {
-        let _ = std::fs::remove_file(&to);
-        let _ = std::fs::remove_dir(home());
-    }
-    Ok(())
 }
 
 pub fn failed(e: &Error) {
@@ -491,6 +520,38 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
         assert_eq!((at_first, updated), (start.clone(), start));
         assert!(same, "{later:?}");
+    }
+    #[test]
+    fn a_program_that_is_running_goes_as_soon_as_it_has_ended() {
+        // Names that mean something to the command that does it.
+        let dir = std::env::temp_dir().join(format!("ailune gone & %OS% ^(1) {}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("ailune.exe");
+        std::fs::copy(util::system("ping.exe"), &exe).unwrap();
+        let mut running = Command::new(&exe).args(["-n", "60", "127.0.0.1"]).stdout(Stdio::null()).creation_flags(CREATE_NO_WINDOW.0).spawn().unwrap();
+        let mut later = deletes_later(&exe, &dir).spawn().unwrap();
+        std::thread::sleep(Duration::from_millis(1500));
+        let held = exe.exists();
+        let _ = running.kill();
+        let _ = running.wait();
+        later.wait().unwrap();
+        assert!(held && !dir.exists());
+    }
+    #[test]
+    fn windows_starts_a_copy_that_is_not_installed_for_real() {
+        let here = std::env::current_exe().unwrap();
+        let (plain, real) = (entry(&here, None), entry(&here, Some(RUN_HERE)));
+        assert_eq!(real, format!("\"{}\" --run", here.display()));
+        assert!(starts(&real) && mends(&plain, &real) && !mends(&real, &real) && !mends(&plain, &plain));
+        // Another one that is there was chosen.
+        assert!(!mends(&format!("\"{}\"", util::system("ping.exe")), &real));
+        assert!(mends("\"C:\\Nowhere\\ailune.exe\"", &plain));
+    }
+    #[test]
+    fn a_copy_that_had_to_leave_comes_back_as_it_was() {
+        let (here, other) = (std::env::current_exe().unwrap(), PathBuf::from(util::system("ping.exe")));
+        assert_eq!((how(&here, &here, false), how(&here, &other, false)), (None, Some(RUN_HERE)));
+        assert_eq!((how(&here, &here, true), how(&here, &other, true)), (Some("--try"), Some("--try")), "never for real if it was not");
     }
     #[test]
     fn notices_that_the_copy_to_start_is_gone() {

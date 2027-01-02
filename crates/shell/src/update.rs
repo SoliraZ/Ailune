@@ -36,12 +36,23 @@ fn new(exe: &Path) -> PathBuf {
 fn old(exe: &Path) -> PathBuf {
     exe.with_extension("old.exe")
 }
+/// What the installation writes, under a name of its own: an update may be on its way at the same moment.
+fn copied(exe: &Path) -> PathBuf {
+    exe.with_extension("setup.exe")
+}
 /// Once nobody needs them any more.
 pub fn clean() {
-    clean_beside(&exe());
+    clean_around(&exe(), crate::setup::busy());
 }
 pub fn clean_beside(exe: &Path) {
-    for f in [new(exe), old(exe)] {
+    clean_around(exe, false);
+}
+/// `busy`: an installation is under way, and what it has copied is still to take its place.
+fn clean_around(exe: &Path, busy: bool) {
+    if !exe.is_absolute() {
+        return;
+    }
+    for f in [Some(new(exe)), Some(old(exe)), (!busy).then(|| copied(exe))].into_iter().flatten() {
         let _ = std::fs::remove_file(f);
     }
 }
@@ -81,26 +92,60 @@ fn bytes(link: &Link, r: &Release) -> Result<Vec<u8>, String> {
     Ok(b)
 }
 
+/// Write a file whole, down to the disk.
+fn write(to: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut f = std::fs::File::create(to)?;
+    f.write_all(bytes)?;
+    f.sync_all()
+}
+/// Windows lets a program that is running be renamed, but not overwritten.
+fn swap(new: &Path, exe: &Path, old: &Path) -> std::io::Result<()> {
+    std::fs::rename(exe, old).and_then(|_| std::fs::rename(new, exe).inspect_err(|_| drop(std::fs::rename(old, exe))))
+}
+
+/// The installation in two steps, so that a full disk is found out before the running copy is asked to leave.
+/// This is the first: the whole program beside the place it goes to, read back to be sure.
+pub fn bring(from: &Path, exe: &Path) -> std::io::Result<PathBuf> {
+    let to = copied(exe);
+    let done = std::fs::read(from).and_then(|bytes| {
+        write(&to, &bytes)?;
+        if std::fs::read(&to)? == bytes {
+            Ok(())
+        } else {
+            Err(std::io::ErrorKind::InvalidData.into())
+        }
+    });
+    done.map(|_| to.clone()).inspect_err(|_| drop(std::fs::remove_file(&to)))
+}
+/// The second: it takes the place. Until that has worked, the program that was there is there.
+pub fn settle(brought: &Path, exe: &Path) -> std::io::Result<()> {
+    let old = old(exe);
+    // At once if nobody uses the old one. Its guard may still be running for a moment.
+    let done = std::fs::rename(brought, exe).or_else(|e| {
+        if !exe.exists() {
+            return Err(e);
+        }
+        make_room(&old, Duration::from_secs(10));
+        swap(brought, exe, &old)
+    });
+    // If that is still in use, the program takes it away when it starts.
+    let _ = done.as_ref().map(|_| std::fs::remove_file(&old));
+    done.inspect_err(|_| drop(std::fs::remove_file(brought)))
+}
+
 fn replace(exe: &Path, bytes: &[u8], r: &Release, trial: bool) -> Result<(), String> {
     let (new, old) = (new(exe), old(exe));
-    let write = || {
-        use std::io::Write;
-        let mut f = std::fs::File::create(&new)?;
-        f.write_all(bytes)?;
-        f.sync_all()
-    };
     // A folder that belongs to administrators, for example.
-    write().map_err(|e| format!("{} {e}", tr("Smooth cannot change its own file:")))?;
+    write(&new, bytes).map_err(|e| format!("{} {e}", tr("Smooth cannot change its own file:")))?;
     if says(&new) != Some(release::answer_to_version(r.version)) {
         let _ = std::fs::remove_file(&new);
         return Err(tr("The new version does not start on this computer").into());
     }
     make_room(&old, Duration::from_secs(30));
-    // Windows lets a program that is running be renamed, but not overwritten.
-    let swapped = std::fs::rename(exe, &old).and_then(|_| std::fs::rename(&new, exe).inspect_err(|_| drop(std::fs::rename(&old, exe))));
-    swapped.map_err(|e| format!("{} {e}", tr("Smooth cannot change its own file:")))?;
+    swap(&new, exe, &old).map_err(|e| format!("{} {e}", tr("Smooth cannot change its own file:")))?;
     let mut c = Command::new(&old);
-    c.args(["--handover", &std::process::id().to_string(), &r.version.to_string()]).args(trial.then_some("--try"));
+    c.args(["--handover", &std::process::id().to_string(), &r.version.to_string()]).args(if trial { Some("--try") } else { crate::install::to_run() });
     c.creation_flags(CREATE_NEW_PROCESS_GROUP.0 | DETACHED_PROCESS.0).spawn().map(drop).map_err(|e| {
         let _ = std::fs::rename(exe, &new);
         let _ = std::fs::rename(&old, exe);
@@ -184,6 +229,58 @@ mod tests {
         let exe = Path::new(r"C:\Some.folder\smooth.exe");
         assert_eq!(new(exe), Path::new(r"C:\Some.folder\smooth.new.exe"));
         assert_eq!(old(exe).with_extension("").with_extension("exe"), exe);
+    }
+    fn folder(test: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("ailune-{test}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+    #[test]
+    fn a_copy_takes_the_place_of_the_one_before_and_leaves_nothing_beside() {
+        let dir = folder("settle");
+        let (from, exe) = (dir.join("download.exe"), dir.join("ailune.exe"));
+        std::fs::write(&from, "the new one").unwrap();
+        for before in [None, Some("the old one")] {
+            if let Some(b) = before {
+                std::fs::write(&exe, b).unwrap();
+            }
+            settle(&bring(&from, &exe).unwrap(), &exe).unwrap();
+            assert_eq!(std::fs::read_to_string(&exe).unwrap(), "the new one");
+            assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn a_copy_that_cannot_be_put_in_place_leaves_the_old_one() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = folder("held");
+        let (from, exe) = (dir.join("download.exe"), dir.join("ailune.exe"));
+        std::fs::write(&from, "the new one").unwrap();
+        std::fs::write(&exe, "the old one").unwrap();
+        let brought = bring(&from, &exe).unwrap();
+        // Somebody reads it and lets nobody move it.
+        let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(&exe).unwrap();
+        assert!(settle(&brought, &exe).is_err());
+        drop(held);
+        assert_eq!(std::fs::read_to_string(&exe).unwrap(), "the old one");
+        assert!(bring(&dir.join("nothing.exe"), &exe).is_err());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "nothing half done stays");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn leaves_the_copy_of_an_installation_under_way() {
+        let dir = folder("clean");
+        let exe = dir.join("ailune.exe");
+        let left = |busy| {
+            for f in [new(&exe), old(&exe), copied(&exe)] {
+                std::fs::write(f, "some").unwrap();
+            }
+            clean_around(&exe, busy);
+            [new(&exe), old(&exe), copied(&exe)].map(|f| f.exists())
+        };
+        assert_eq!((left(true), left(false)), ([false, false, true], [false; 3]));
+        std::fs::remove_dir_all(dir).unwrap();
     }
     /// Two updates in a row: the second one waits for the watch of the first to end.
     #[test]

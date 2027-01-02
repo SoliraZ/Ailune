@@ -669,6 +669,34 @@ Packages are removed by Windows directly, games by Steam, and the rest by their 
 names what the entry says: “Git”, not the “Git Bash” that was clicked. As uninstallers copy themselves elsewhere and end at once, the end of the
 process means nothing. An app counts as gone when its entry is, and only then do its pins go.
 
+## Installing and removing itself
+
+The program is its own installer. Without an option, the installed copy starts, and any other copy opens the window of the setup: nothing
+happens to the taskbar because somebody opened a download. What starts a copy that is not installed on purpose says so with `--run`: the entry
+for starting with Windows, the guard after a crash, and the handover after an update.
+
+`core/setup.rs` has the steps and which button leads where. `shell/setup.rs` has the window, which is a program of its own beside the running
+one, and `views/setup.rs` draws it. `shell/site.rs` does the work on paths and a registry that are handed to it, so the tests have a site of
+their own and never come near the real one. Without graphics the same steps are asked in message boxes.
+
+Installing copies the program to `ailune.setup.exe` next to its place and reads it back. Only then is the running copy asked to leave, and the
+new file takes the place by a change of names. A full disk is thus found out while everything still runs, and there is a whole program at any
+moment. An older version goes over a newer one only after a question, because it may not understand the settings of that.
+
+Only one of these windows works at a time, whoever opened it: a named mutex is held from the start until all is done. If a copy had to leave
+and nothing came of it, it is started again, the way it ran, when the window closes.
+
+Removing gives the Windows taskbar back first, whatever comes of the rest. What it was like before is noted in the data folder, so nothing is
+removed while that note is still there: Explorer may be down or just starting. The same goes for a running copy that does not leave. The entry
+in *Installed apps* goes last, so that it can be tried again. *Delete everything* deletes the data folder if it is the one Ailune makes itself:
+
+- never one named by `AILUNE_HOME`, which may hold anything;
+- never one that is a link or a junction, as its files are somebody's choice elsewhere;
+- a link inside it goes, and what it leads to stays.
+
+What could not be deleted is said at the end, with its path. The installed copy cannot delete its own file while it runs, so a command that
+waits for its end does, and takes the folder if it is empty.
+
 ## Updating
 
 `shell/update.rs` does it, `core/release.rs` reads what GitHub says. Smooth looks for a new version 40 seconds after it starts and every six hours, and tells about each
@@ -710,9 +738,9 @@ Every file is written next to the old one and then swapped in, so a power cut le
 
 ## Trying things
 
-- `smooth --try` starts beside the taskbar and takes no keys.
+- `smooth --try` starts beside the taskbar and takes no keys. `smooth --run` starts for real without being installed.
 - `smooth --render <view> out.png [light] [pl|ru] [scale=1.5] [scroll=300] [set=status.seconds=true] [wall=picture.jpg]` paints one view with made-up data and no window: `bar`, `home`,
-  `month`, `calendar`, `notes`, `notes-many`, `note`, `start`, `start-insert`, `start-new-folder`, `start-folders`, `start-folder`, `start-rename`, `search`, `clips`, `clips-pictures`, `clips-large`, `shot`, `quick`, `wifi`, `sound`, `weather`, `switcher`, `settings-look`, `widget-ai`, `pill-timer`, `pill-weather`, `pill-music-lyrics`, `lyrics`, `bar-quiet`, `bar-volume`, `update`, `updating`…
+  `month`, `calendar`, `notes`, `notes-many`, `note`, `start`, `start-insert`, `start-new-folder`, `start-folders`, `start-folder`, `start-rename`, `search`, `clips`, `clips-pictures`, `clips-large`, `shot`, `quick`, `wifi`, `sound`, `weather`, `switcher`, `settings-look`, `widget-ai`, `pill-timer`, `pill-weather`, `pill-music-lyrics`, `lyrics`, `bar-quiet`, `bar-volume`, `update`, `updating`, `setup-welcome`, `setup-remove`…
   With `glass` the picture stays sharp and every panel shows under it what its backdrop would: `behind` stands for what is on the screen
   behind, such as a window in front of the wallpaper of `wall`. The blur is our own, not that of Windows.
 - `smooth --render layers <folder> <view>…` takes views apart: the content without the glass, icons on their own, and `layers.json` with where it all goes.
