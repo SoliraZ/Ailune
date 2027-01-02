@@ -1,201 +1,48 @@
 <h1 align="center">Ailune</h1>
 <p align="center">A shell for Windows 11: a floating bar of glass islands, and one pill that grows into whatever you need.</p>
-<p align="center"><a href="CHANGELOG-AILUNE.md">What is new</a> · <a href="CONTRIBUTING.md">Changing it</a></p>
+<p align="center"><a href="#download">Download</a> · <a href="#what-it-does">What it does</a> · <a href="#installing">Installing</a> · <a href="#privacy">Privacy</a> · <a href="CHANGELOG-AILUNE.md">What is new</a></p>
 
-**Ailune is a modified version of [Smooth](https://github.com/fursonek/smooth)**, changed since December 2026. It starts from
-Smooth 0.7.2 and goes its own way, mostly in how it looks. It installs beside Smooth and keeps its own settings.
+> **State: 0.1, early.** This is the first version. Not every screen has the design of Ailune yet, and some parts have only been
+> tried with made-up data (see [Known limits](#known-limits)).
 
-Ailune takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program
-written in Rust, drawn by the compositor that Windows itself uses. No browser engine, no background service, no account.
+## Download
 
-> **State: 0.1, early.** It still looks much like Smooth, and there is no release yet. `ailune --try` starts it next to the
-> normal taskbar and changes nothing.
+From the [releases page](https://github.com/SoliraZ/Ailune/releases): `ailune.exe`, or `ailune-arm64.exe` for a PC with an ARM
+processor. Needs Windows 11, on x64 or ARM64. It is made on build 26300 and used on others.
 
 ## What it does
 
-**The bar** has one island per thing: apps, date and weather, memory, processor, graphics card, disks, network, AI plan
-limits, GitHub activity, screen time, wallpaper. Drag islands and apps to reorder them, within the middle of the bar or to one of its
-ends, or put them all on one strip of glass from side to side. Icons grow under the pointer, windows show live previews
-that can be dragged to where the window should go, a program that wants you turns amber. It appears on every screen, at
-the bottom, at the top or upright at one of the sides. It can hide by itself, always or only while a window reaches it:
-touch the edge of the screen and it comes out from under the pointer, spreading to both sides. If you like, it also comes out
-when a program wants you.
+Ailune takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program written in Rust,
+drawn by the compositor that Windows itself uses. No browser engine, no background service, no account.
 
-Hover over a player on the bar to play, pause or skip tracks from its window preview. Ailune shows the controls the
-player offers to Windows when it can match the app to a single media session. Turn off *Settings → Home panel → Music*
-to hide these controls.
+- **The bar:** islands for apps, date and weather, the load of the computer, network, AI plan limits and more, on any edge of
+  every screen. It can hide by itself.
+- **The pill** in the middle shows what matters now, and opens into music, timers, calendar, to-dos, notifications and what you copied.
+- **Start and search:** apps, files, settings, sums and the web.
+- **Alt+Tab** with live windows, and **quick settings** for Wi-Fi, Bluetooth, sound, power and brightness.
+- **Your clipboard and screenshots**, ready to be pasted or dragged out again.
+- **Colours from your wallpaper**, a dark and a light theme, keyboard control, screen readers and contrast themes.
+- **40 languages**, right to left included. A better word or another language is [a small change](CONTRIBUTING.md#languages).
 
-**It answers to the touch.** Icons give way when pressed and hop when they open something, until its window is there. Buttons
-light up from the point of the click, islands rise to meet the pointer. There is a calm style without the bounces, and
-three speeds.
+[Everything it does](docs/FEATURES.md), with the shortcuts and the settings.
 
-**The pill** in the middle shows what matters now: the music with a live sound wave, a running timer, the next event, a
-notification, a volume change, a microphone or camera in use, a login code to copy. Click it and it becomes the home panel:
+## Installing
 
-- player with seeking, a volume of its own and, if you switch them on, the words of the song; timer, stopwatch and focus mode;
-- stash: the last things you copied, and files you dropped on the pill, ready to be dragged out again into any program;
-- to-do list, notifications, calendar. “Dentist at 3 pm tomorrow” is enough to add an event. The pill can remind you a few
-  minutes before one, and when it is a video call, a click joins it. The days of a second calendar can stand below those of the
-  month: the Persian, Islamic or Hebrew one, or the lunar one of China, Vietnam or Korea. The first three can also count the months.
+Double-click the file you downloaded. The file is not signed, so Windows may warn you the first time: if it says that it
+protected your PC, choose *More info*, then *Run anyway*, once you have downloaded the file from the releases page above.
 
-**What you copied** opens with <kbd>Win</kbd>+<kbd>V</kbd>: texts, links, colours, files, and pictures you can actually see.
-Type to search, arrows to choose, and <kbd>Enter</kbd> puts it right where you were typing. What you use often can be kept for good.
-The text in a picture can be copied, and a link becomes a QR code for your phone. How many things stay, and for how long, is up to you.
+A window of Ailune then asks what you want. Nothing is installed until you click:
 
-**A screenshot** flies into the pill and waits there for a few seconds. Drag it straight into a chat or a folder, or point at it for a
-closer look and draw on it. If you do nothing, it goes away by itself, and is in the list if you need it later.
-A finished download can wait there in the same way, if you switch that on under *Settings → Notifications*.
+- **Install** copies Ailune to your programs, with a shortcut in Start and an entry in *Installed apps*, and opens it. It needs
+  no administrator rights. It starts with Windows only if you switch that on.
+- **Try without installing** starts it beside your Windows taskbar: nothing is hidden and no keys are taken.
 
-**Start and search** open with the Windows key: apps, Steam games, programs on your desktop, settings, the tools of Windows such as
-the Device Manager, files, sums (`today + 90` too), a few words with a meaning of their own (`timer 10`, `yt lo-fi`, `gh rust`), and the web. A right click on an app pins it, runs it as administrator, shows where
-its file is, or uninstalls it. One slip of the fingers does no harm, nor does Russian typed on the English layout or the other way round.
-What you chose for the same letters before comes first. Pinned apps can be dragged into order, and onto one another to make a folder.
-Below them are all apps, as tiles or as a list with letters. Start opens out of the pill, at its button or in the middle of the screen, and the web is
-searched with the engine you like, or with an address of your own.
+**Updating:** when there is a new version, the pill says so, and *Update now* brings it. Opening a newer file you downloaded
+offers the same. Nothing is updated without your click, and your settings are kept.
 
-**Alt+Tab** shows live windows. Type to filter, press a number to jump, Delete or Ctrl+W to close.
-
-**On a touch screen** a tap is a click, a finger that rests opens the menu, and lists scroll with it and go on when they are pushed.
-Tapping a text field calls the keyboard of Windows, and the bar and its panels move above it.
-
-**AI plan limits** of all your accounts are one small mark on the bar, a ring for each that empties as the plan is used,
-quiet until little is left. A click shows how much of every limit is left, when it starts over, and whether it will last at
-this pace. Those who want more on the bar can have a ring with the symbol of the service for each account, numbers, names, and the session together
-with the week. With many accounts the panel can put those of one service together. The numbers come from what other programs keep on your computer: [T3 Code](https://github.com/pingdotgg/t3code)
-(every account you use in it, also when it works in WSL), the Claude app, Claude Code, Codex, Orca, or [any file or address of your own](#limits-from-anywhere).
-
-**Agents.** If you let several of them work in T3 Code, the pill can tell you when one is done, has a question or needs your
-permission, and a click opens that thread. Sessions of GitHub Copilot, in its app or in a terminal, and those of OpenCode or OpenChamber can do the same. Off until you switch it on
-under *Notifications*.
-
-**Quick settings** hold Wi-Fi, Bluetooth with the batteries of your devices, sound output, a volume for every app, brightness
-(external monitors too), power mode, colour picker, night light, and the icons other programs keep in the notification area.
-The tiles can be chosen and put in order under *Settings → Quick settings*, where more of them wait: dark mode, airplane mode,
-hotspot, VPN, battery saver, muting the microphones, and what a second screen shows, as with <kbd>Win</kbd>+<kbd>P</kbd>.
-While a USB stick, a card or an external disk is plugged in, it has a line there to open or eject it.
-
-**The language of the keyboard** stands next to them as soon as you have more than one: a click opens the list, the wheel
-goes to the next. The clock can have seconds and other dates, the batteries of your Bluetooth devices can be small rings, and what
-you do not need can be hidden, all under *Settings → Islands*.
-
-Colours follow the wallpaper. There is a dark and a light theme, keyboard control everywhere, names and values for screen readers,
-and no movement when Windows is told to show no animations, or when you switch them off in Ailune alone.
-While Windows saves energy, Ailune does too: calmer, with glass made from the wallpaper and nothing that keeps moving.
-If you use a contrast theme in Windows, Ailune takes on its colours, with plain backgrounds instead of glass and outlines around cards,
-buttons and fields.
-
-**Languages:** English, Bahasa Indonesia, Català, Čeština, Dansk, Deutsch, Eesti, Español, Français, Hrvatski, Italiano, Latviešu, Lietuvių,
-Magyar, Nederlands, Norsk bokmål, Polski, Português, Română, Slovenčina, Slovenščina, Srpski, Suomi, Svenska, Tiếng Việt, Türkçe, Ελληνικά,
-Български, Қазақша, Русский, Українська, العربية, فارسی, हिन्दी, বাংলা, ไทย, 日本語, 简体中文, 繁體中文 and 한국어. Arabic and Persian turn the layout around,
-from right to left. Ailune follows the display language of Windows, or the one you choose under *Settings → General*. A better word or another
-language is [a small change](CONTRIBUTING.md#languages).
-
-| Keys | |
-|---|---|
-| <kbd>Win</kbd> or <kbd>Ctrl</kbd>+<kbd>Esc</kbd> | Start and search; <kbd>→</kbd> at the end of what you typed reaches the buttons of the chosen result |
-| <kbd>Win</kbd>+<kbd>1</kbd>…<kbd>9</kbd> | that app on the bar; with <kbd>Shift</kbd> a new window |
-| <kbd>Win</kbd>+<kbd>A</kbd> | quick settings |
-| <kbd>Win</kbd>+<kbd>X</kbd>, or a right click on Start | the tools of Windows, a terminal, and shutting down |
-| <kbd>Win</kbd>+<kbd>N</kbd> | notifications in the home panel |
-| <kbd>Win</kbd>+<kbd>Ctrl</kbd>+<kbd>V</kbd> | volume of each app, and where the sound goes |
-| <kbd>Win</kbd>+<kbd>B</kbd> | focus the first notification-area icon in quick settings, or behind the arrow of the tray icons. Use the arrows to choose one and <kbd>Shift</kbd>+<kbd>F10</kbd> or the Menu key to open its menu |
-| <kbd>Win</kbd>+<kbd>V</kbd> | what you copied; <kbd>Ctrl</kbd>+<kbd>Enter</kbd> copies it without pasting, <kbd>Ctrl</kbd>+<kbd>P</kbd> keeps it, <kbd>Ctrl</kbd>+<kbd>Tab</kbd> shows only pictures, texts or files |
-| <kbd>Alt</kbd>+<kbd>Tab</kbd> | windows |
-| wheel over the pill or the status | volume. *Settings → Bar → Mouse wheel over the bar* makes it switch virtual desktops instead, over every island |
-| middle click on an app | new window by default. Turn on *Settings → Apps and windows → Middle-click to close an app* to close all its windows instead |
-| drag a pinned app in Start | put it where you like; dropped on another app it makes a folder. <kbd>Ctrl</kbd> with an arrow does the same without a mouse |
-| <kbd>Shift</kbd>+click on an app | new window |
-| wheel over an app | goes through its windows or changes its volume, once *Settings → Apps and windows → Scrolling over an app* says so |
-| click on an app with several windows | the next one. *Settings → Apps and windows → Several windows of an app* can show all of them instead, or give each an icon |
-| drag a window's preview | move the window there, also to another screen; <kbd>Esc</kbd> puts it back |
-| drop a file on an app | the app opens it. Wait instead, and its window comes forward, or its windows to choose from; over *Show desktop* the desktop does |
-| drop a program or a shortcut between the apps | it is pinned there |
-| right click | menu; <kbd>Shift</kbd>+right click on a notification-area icon to pin it, unpin it or end its program |
-| <kbd>Shift</kbd>+*Restart* | restart into the recovery options of Windows |
-
-Each of these can be handed back to Windows in the settings.
-
-Turn on *Settings → Bar → Floating panels* to open Start, search, quick settings and other panels above the bar without moving its icons.
-If the bar is at the top, panels open below it. Turn the switch off to let the islands expand again.
-
-To show the bar on the main monitor alone, turn off *Settings → Bar → On every screen*. With a bar on every screen, *Open apps* below it chooses
-whether each shows all open apps or only those with a window on that screen. With several monitors, *Settings for* at the top of the pages *Bar*
-and *Islands* chooses one of them: whether it has a bar, when that hides, and which islands are left out there.
-
-Turn on *Settings → Islands → Show desktop* for a button in the corner that works like <kbd>Win</kbd>+<kbd>D</kbd>.
-Click it to show the desktop and click again to bring your windows back. Drag it along the bar to move it.
-
-*Settings → Islands → Virtual desktops* shows them as dots or numbers. Click one to go there, or the one you are on for Task View. The wheel
-goes to the next, and a right click opens a menu to add or close one.
-
-If an open window is missing from the bar and Alt+Tab, look under *Settings → Apps and windows → Always show*. Apps that ask to be left out are listed
-there, and so are overlays that let clicks through. Switch one on to see its windows.
-
-To keep a notification-area icon on the bar, open quick settings and drag it there, or choose *Pin icons* beside *In the background*.
-You can also use *Settings → Islands → Tray icons*, where icons you never need can be hidden. Pinned icons appear together while their
-apps are running. Drag them to change their order or to take one off the bar, and the rim of the group to move it. When space runs out,
-select the count to see the rest in quick settings. If a click on an app that only runs in the notification area starts a second one, choose
-*Open by its tray icon* in its menu on the bar. Switch on *An arrow for the other tray icons* there to open all that are not pinned
-in a small panel at the bar instead.
-
-If a message shows twice, as a banner of Windows and in the pill, choose one of them under *Settings → Notifications*. To keep the pill,
-switch on *Hide the banners of Windows*. To keep the banners, set *Show new ones* to *Off*. If you turn off the banners of an app in Windows itself,
-leave its notifications in the notification center on: Ailune reads them there.
-
-A right click on a message, in the pill or in the home panel, keeps its app quiet from then on. If it only said that a window or an icon flashes, that
-alone can be ignored. *Settings → Notifications* lists both.
-
-## Your taskbar always comes back
-
-Replacing a part of the system is only acceptable if it can never leave you without one.
-
-- What the taskbar was like is written down **before** it is hidden.
-- A second, tiny process waits for the first. When Ailune quits, crashes or is killed, even together with its process tree, that one
-  puts the taskbar back. After a crash it also starts Ailune again, unless it had been running for less than a minute.
-- No system file is touched, nothing is injected into other programs, no administrator rights are needed.
-- If all else fails: `ailune --restore`.
-
-## Getting it
-
-There is no release yet. Once there is one, it will be on the [releases page](https://github.com/SoliraZ/Ailune/releases):
-`ailune.exe`, or `ailune-arm64.exe` for a PC with an ARM processor. Until then, build it yourself (below). It is one file:
-
-```
-ailune.exe              asks whether to install it or to try it; once installed, the real thing
-ailune.exe --try        beside the Windows taskbar, no keys taken
-ailune.exe --run        the real thing without installing it
-```
-
-Installing copies the file to your programs, with a shortcut. Nobody needs administrator rights for it. Opening a newer file later updates
-the installed copy and keeps your settings.
-
-The file is not signed, so Windows may warn about it the first time. To build it yourself, get [Rust](https://rustup.rs) and the
-Visual Studio C++ build tools, and run `cargo build --release`; the program is then in `target\release`.
-
-**If Microsoft Defender calls it a trojan**, first check that your file is the published one. In PowerShell, this should print the sum
-that the [release page](https://github.com/SoliraZ/Ailune/releases) shows next to the file:
-
-```
-(Get-FileHash .\ailune.exe -Algorithm SHA256).Hash
-```
-
-If it differs, do not run the file. If it is the same, you have the published file, and Microsoft can look at it again: send it as
-a [suspected false alarm](https://www.microsoft.com/wdsi/filesubmission), with the name Defender gave. Names that end in `!ml` come from
-machine learning and not from a known virus, but only Microsoft can take the detection back. Please leave Defender switched on.
-
-Each release also carries a proof that GitHub built it from the source of its tag:
-`gh attestation verify ailune.exe -R SoliraZ/Ailune`.
-
-`--quit` ends it, and `--uninstall` (or *Installed apps* in Windows) removes it, with everything it added elsewhere. Settings, to-dos and the rest live in
-`%LOCALAPPDATA%\Ailune`; `config.toml` can be edited by hand, and a change counts as soon as the file is saved. They are only deleted if you choose *Delete everything* while removing it, and never
-from a folder you chose yourself with `AILUNE_HOME`.
-*Settings → Privacy* writes the settings into a file for another PC, and reads them from one.
-
-Needs Windows 11, on x64 or ARM64. It is made on build 26300 and used on others.
-
-**Updates** come from inside. When there is a new version, the pill says so; a click shows what is new, and *Update now* brings
-it. Ailune is back within a second or two, with the timer still running. If the new version does not start, the old one takes its place
-again. Nothing is installed without that click, and *Settings → About* has a switch to stop looking.
+**Removing:** use *Installed apps* in Windows. A window of Ailune asks first. Your settings, notes and lists are kept unless you
+choose *Delete everything*, and a folder you chose yourself with `AILUNE_HOME` is never deleted. Your Windows taskbar comes
+back; if it cannot, nothing is removed.
 
 ## Privacy
 
@@ -236,13 +83,140 @@ A program in the place of the taskbar sees more than most. None of this leaves y
   file beside it, and the shortcut to a recent file that you take off the list. If Smooth was connected to Claude Code after Ailune, removing Ailune also puts your
   earlier line where Smooth keeps it.
 
-## Several accounts of Claude Code
+## Licence and credit
+
+**Ailune is a modified version of [Smooth](https://github.com/fursonek/smooth)**, changed since December 2026. It starts from
+Smooth 0.7.2 and goes its own way, mostly in how it looks. It installs beside Smooth and keeps its own settings, but do not run the two at the same time.
+
+The program is free software under the [GNU GPL, version 3](LICENSE). `motion`, `shapes` and `compose` can be used in anything, under
+MIT or Apache 2.0. Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0. The signs of quick settings and of the bar
+are [Phosphor Icons](https://phosphoricons.com), copyright (c) 2023 Phosphor Icons, under the
+[MIT licence](crates/shell/res/phosphor/LICENSE).
+
+Ailune is made from Smooth by the Smooth contributors, under the same licences; their copyright stays theirs. The source of every
+release is the one of its tag in this repository.
+
+Ailune is an independent project: not affiliated with or endorsed by the authors of Smooth, nor by Microsoft. Windows is a
+trademark of Microsoft.
+
+The licences of everything in the program are in [one file](crates/shell/res/NOTICES.txt), which the program shows under
+*Settings → About* and each release carries as `ailune-licenses.txt`.
+
+---
+
+## Technical details
+
+### Keys
+
+| Keys | |
+|---|---|
+| <kbd>Win</kbd> or <kbd>Ctrl</kbd>+<kbd>Esc</kbd> | Start and search; <kbd>→</kbd> at the end of what you typed reaches the buttons of the chosen result |
+| <kbd>Win</kbd>+<kbd>1</kbd>…<kbd>9</kbd> | that app on the bar; with <kbd>Shift</kbd> a new window |
+| <kbd>Win</kbd>+<kbd>A</kbd> | quick settings |
+| <kbd>Win</kbd>+<kbd>X</kbd>, or a right click on Start | the tools of Windows, a terminal, and shutting down |
+| <kbd>Win</kbd>+<kbd>N</kbd> | notifications in the home panel |
+| <kbd>Win</kbd>+<kbd>Ctrl</kbd>+<kbd>V</kbd> | volume of each app, and where the sound goes |
+| <kbd>Win</kbd>+<kbd>B</kbd> | focus the first notification-area icon in quick settings, or behind the arrow of the tray icons. Use the arrows to choose one and <kbd>Shift</kbd>+<kbd>F10</kbd> or the Menu key to open its menu |
+| <kbd>Win</kbd>+<kbd>V</kbd> | what you copied; <kbd>Ctrl</kbd>+<kbd>Enter</kbd> copies it without pasting, <kbd>Ctrl</kbd>+<kbd>P</kbd> keeps it, <kbd>Ctrl</kbd>+<kbd>Tab</kbd> shows only pictures, texts or files |
+| <kbd>Alt</kbd>+<kbd>Tab</kbd> | windows |
+| wheel over the pill or the status | volume. *Settings → Bar → Mouse wheel over the bar* makes it switch virtual desktops instead, over every island |
+| middle click on an app | new window by default. Turn on *Settings → Apps and windows → Middle-click to close an app* to close all its windows instead |
+| drag a pinned app in Start | put it where you like; dropped on another app it makes a folder. <kbd>Ctrl</kbd> with an arrow does the same without a mouse |
+| <kbd>Shift</kbd>+click on an app | new window |
+| wheel over an app | goes through its windows or changes its volume, once *Settings → Apps and windows → Scrolling over an app* says so |
+| click on an app with several windows | the next one. *Settings → Apps and windows → Several windows of an app* can show all of them instead, or give each an icon |
+| drag a window's preview | move the window there, also to another screen; <kbd>Esc</kbd> puts it back |
+| drop a file on an app | the app opens it. Wait instead, and its window comes forward, or its windows to choose from; over *Show desktop* the desktop does |
+| drop a program or a shortcut between the apps | it is pinned there |
+| right click | menu; <kbd>Shift</kbd>+right click on a notification-area icon to pin it, unpin it or end its program |
+| <kbd>Shift</kbd>+*Restart* | restart into the recovery options of Windows |
+
+Each of these can be handed back to Windows in the settings.
+
+<details>
+<summary>Tips: panels, several screens, missing windows, tray icons, messages shown twice</summary>
+
+Turn on *Settings → Bar → Floating panels* to open Start, search, quick settings and other panels above the bar without moving its icons.
+If the bar is at the top, panels open below it. Turn the switch off to let the islands expand again.
+
+To show the bar on the main monitor alone, turn off *Settings → Bar → On every screen*. With a bar on every screen, *Open apps* below it chooses
+whether each shows all open apps or only those with a window on that screen. With several monitors, *Settings for* at the top of the pages *Bar*
+and *Islands* chooses one of them: whether it has a bar, when that hides, and which islands are left out there.
+
+Turn on *Settings → Islands → Show desktop* for a button in the corner that works like <kbd>Win</kbd>+<kbd>D</kbd>.
+Click it to show the desktop and click again to bring your windows back. Drag it along the bar to move it.
+
+*Settings → Islands → Virtual desktops* shows them as dots or numbers. Click one to go there, or the one you are on for Task View. The wheel
+goes to the next, and a right click opens a menu to add or close one.
+
+If an open window is missing from the bar and Alt+Tab, look under *Settings → Apps and windows → Always show*. Apps that ask to be left out are listed
+there, and so are overlays that let clicks through. Switch one on to see its windows.
+
+To keep a notification-area icon on the bar, open quick settings and drag it there, or choose *Pin icons* beside *In the background*.
+You can also use *Settings → Islands → Tray icons*, where icons you never need can be hidden. Pinned icons appear together while their
+apps are running. Drag them to change their order or to take one off the bar, and the rim of the group to move it. When space runs out,
+select the count to see the rest in quick settings. If a click on an app that only runs in the notification area starts a second one, choose
+*Open by its tray icon* in its menu on the bar. Switch on *An arrow for the other tray icons* there to open all that are not pinned
+in a small panel at the bar instead.
+
+If a message shows twice, as a banner of Windows and in the pill, choose one of them under *Settings → Notifications*. To keep the pill,
+switch on *Hide the banners of Windows*. To keep the banners, set *Show new ones* to *Off*. If you turn off the banners of an app in Windows itself,
+leave its notifications in the notification center on: Ailune reads them there.
+
+A right click on a message, in the pill or in the home panel, keeps its app quiet from then on. If it only said that a window or an icon flashes, that
+alone can be ignored. *Settings → Notifications* lists both.
+
+</details>
+
+### Your taskbar always comes back
+
+Replacing a part of the system is only acceptable if it can never leave you without one.
+
+- What the taskbar was like is written down **before** it is hidden.
+- A second, tiny process waits for the first. When Ailune quits, crashes or is killed, even together with its process tree, that one
+  puts the taskbar back. After a crash it also starts Ailune again, unless it had been running for less than a minute, or after three crashes close together.
+- No system file is touched, nothing is injected into other programs, no administrator rights are needed.
+- If all else fails, open PowerShell (<kbd>Win</kbd>+<kbd>R</kbd>, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Esc</kbd> and *Run new task*, then type
+  `powershell`) and run `& "$env:LOCALAPPDATA\Programs\Ailune\ailune.exe" --restore`.
+
+### Options and files
+
+```
+ailune.exe              the installed copy starts; any other copy offers to install it
+ailune.exe --run        starts a copy that is not installed, without installing it
+ailune.exe --try        beside the Windows taskbar, no keys taken
+ailune.exe --quit       ends the running copy
+ailune.exe --restore    brings the Windows taskbar back
+ailune.exe --install    installs this copy
+ailune.exe --uninstall  asks, then removes the installed copy and what it added elsewhere
+```
+
+The installed copy is in `%LOCALAPPDATA%\Programs\Ailune`. Settings, to-dos and the rest live in `%LOCALAPPDATA%\Ailune`; `config.toml` can be edited by hand, and a change counts as soon
+as the file is saved. *Settings → Privacy* writes the settings into a file for another PC, and reads them from one.
+
+### Checking a download
+
+**If Microsoft Defender calls it a trojan**, first check that your file is the published one. In PowerShell, this should print the sum
+that the [release page](https://github.com/SoliraZ/Ailune/releases) shows next to the file:
+
+```
+(Get-FileHash .\ailune.exe -Algorithm SHA256).Hash
+```
+
+If it differs, do not run the file. If it is the same, you have the published file, and Microsoft can look at it again: send it as
+a [suspected false alarm](https://www.microsoft.com/wdsi/filesubmission), with the name Defender gave. Names that end in `!ml` come from
+machine learning and not from a known virus, but only Microsoft can take the detection back. Please leave Defender switched on.
+
+Each release also carries a proof that GitHub built it from the source of its tag:
+`gh attestation verify ailune.exe -R SoliraZ/Ailune`.
+
+### Several accounts of Claude Code
 
 If you keep them apart with `CLAUDE_CONFIG_DIR`, each account shows up on its own, named after its folder: `.claude-work` is *Claude work*.
 Ailune connects one folder by itself. For the others, copy the `statusLine` part of that `settings.json` into theirs. Claude Code inside
 WSL can use the same command, with the path of Linux and `WSLENV=CLAUDE_CONFIG_DIR` in front of it.
 
-## Limits from anywhere
+### Limits from anywhere
 
 *Settings → AI limits → Something else* takes the path of a JSON file or an `https://` address. Whatever can write this
 can put a limit on the bar:
@@ -273,8 +247,11 @@ it is: a script that asks them every now and then and saves the answer is enough
 and it does not belong into an address either. What `agy usage --json` of Antigravity prints is understood in the same way. Ailune does not start
 that one, because Google does not want other programs to.
 
-## Known limits
+### Known limits
 
+- Do not run Smooth and Ailune at the same time. If Smooth is started after Ailune and closed last, the Windows taskbar is left
+  hiding itself. To change that back, open the settings of Windows, then *Personalization*, *Taskbar*, *Taskbar behaviors*, and
+  switch off *Automatically hide the taskbar*.
 - Virtual desktops and Win+Tab stay with Windows. The island for them presses its shortcuts, which does nothing while a program that runs as
   administrator is in front.
 - Night light has no public interface. Its tile switches it as long as Windows writes it down the way it does today, and
@@ -285,7 +262,10 @@ that one, because Google does not want other programs to.
   battery, laptop brightness, joining a Wi-Fi network.
 - Touch screens have been tried on one computer only. Not tried at all: input method editors, games in exclusive full screen.
 
-## The code
+### Building and changing it
+
+To build it, get [Rust](https://rustup.rs) and the Visual C++ build tools of Visual Studio, and run `cargo build --release`; the
+program is then `target\release\ailune.exe`. Start it with `--try` while you work on it.
 
 | | |
 |---|---|
@@ -297,19 +277,3 @@ that one, because Google does not want other programs to.
 | [`crates/shell`](crates/shell) | the program |
 
 [docs/DESIGN.md](docs/DESIGN.md) explains how it works and why. [CONTRIBUTING.md](CONTRIBUTING.md) says how to change it.
-
-## Licence
-
-The program is free software under the [GNU GPL, version 3](LICENSE). `motion`, `shapes` and `compose` can be used in anything, under
-MIT or Apache 2.0. Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0. The signs of quick settings and of the bar
-are [Phosphor Icons](https://phosphoricons.com), copyright (c) 2023 Phosphor Icons, under the
-[MIT licence](crates/shell/res/phosphor/LICENSE).
-
-Ailune is made from Smooth by the Smooth contributors, under the same licences; their copyright stays theirs. The source of every
-release is the one of its tag in this repository.
-
-Ailune is an independent project: not affiliated with or endorsed by the authors of Smooth, nor by Microsoft. Windows is a
-trademark of Microsoft.
-
-The licences of everything in the program are in [one file](crates/shell/res/NOTICES.txt), which the program shows under
-*Settings → About* and each release carries as `ailune-licenses.txt`.
