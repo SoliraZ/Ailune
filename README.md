@@ -86,7 +86,7 @@ A program in the place of the taskbar sees more than most. None of this leaves y
 ## Licence and credit
 
 **Ailune is a modified version of [Smooth](https://github.com/fursonek/smooth)**, changed since December 2026. It starts from
-Smooth 0.7.2 and goes its own way, mostly in how it looks. It installs beside Smooth and keeps its own settings.
+Smooth 0.7.2 and goes its own way, mostly in how it looks. It installs beside Smooth and keeps its own settings, but do not run the two at the same time.
 
 The program is free software under the [GNU GPL, version 3](LICENSE). `motion`, `shapes` and `compose` can be used in anything, under
 MIT or Apache 2.0. Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0. The signs of quick settings and of the bar
@@ -174,9 +174,10 @@ Replacing a part of the system is only acceptable if it can never leave you with
 
 - What the taskbar was like is written down **before** it is hidden.
 - A second, tiny process waits for the first. When Ailune quits, crashes or is killed, even together with its process tree, that one
-  puts the taskbar back. After a crash it also starts Ailune again, unless it had been running for less than a minute.
+  puts the taskbar back. After a crash it also starts Ailune again, unless it had been running for less than a minute, or after three crashes close together.
 - No system file is touched, nothing is injected into other programs, no administrator rights are needed.
-- If all else fails: `ailune --restore`.
+- If all else fails, press <kbd>Win</kbd>+<kbd>R</kbd> (or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Esc</kbd>, then *Run new task*) and run
+  `"%LOCALAPPDATA%\Programs\Ailune\ailune.exe" --restore`.
 
 ### Options and files
 
@@ -248,6 +249,8 @@ that one, because Google does not want other programs to.
 
 ### Known limits
 
+- Do not run Smooth and Ailune at the same time. If Smooth is started after Ailune and closed last, the Windows taskbar is left
+  hiding itself; you can change that back in the settings of Windows.
 - Virtual desktops and Win+Tab stay with Windows. The island for them presses its shortcuts, which does nothing while a program that runs as
   administrator is in front.
 - Night light has no public interface. Its tile switches it as long as Windows writes it down the way it does today, and
