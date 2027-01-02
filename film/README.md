@@ -13,7 +13,7 @@ cargo build --release
 sh film/build.sh
 ```
 
-The result is in `film/out`, and the loop also becomes `docs/images/banner.webp`. A look at a part of it takes seconds:
+The result is in `film/out`, the loop and the invitation to Discord included. A look at a part of it takes seconds:
 
 ```sh
 python film/src/still.py a.png 960 2 1.0 b4.2 b17        # single frames; b4.2 is the beat 4.2
@@ -25,7 +25,7 @@ python film/src/proxy.py a.mp4 1280 6 b16 b28 film/audio/master.wav
 - `src/film.py`: the shots, from the first to the last. Times are beats of the music, 129 to the minute.
 - `src/stage.py`: the camera, the glass, the words, light and exposure. Movement uses the springs of `crates/motion`.
 - `src/silk.glsl`: the wallpapers.
-- `src/card.py`: the invitation to Discord in the readme. The sign of Discord is from [Simple Icons](https://simpleicons.org).
+- `src/card.py`: the invitation to Discord. The sign of Discord is from [Simple Icons](https://simpleicons.org).
 - `src/sound.py`: clicks, pops and air, all made from noise and sines. `src/music.py` edits the music.
 - `win/w.html`: the made-up windows.
 

@@ -60,7 +60,7 @@ read the old key and carry it over.
       note of the taskbar state, the status line of Claude Code. New names for windows, mutexes, files and registry keys are
       our own, unless the two must recognise each other by them.
 - [ ] Release workflow, CI and `deny.toml` still say what they said, and the job names match the protection of `main`.
-- [ ] New network addresses, data kept, dependencies and licences are looked at, and the README says so.
+- [ ] New network addresses, data kept, dependencies and licences are looked at, and [PRIVACY.md](PRIVACY.md), the README and its licences say so.
 - [ ] New views look like Ailune, on all four edges.
 - [ ] `cargo fmt --all`, `cargo clippy --workspace --all-targets`, `cargo test --workspace`, `cargo deny check` (or in CI).
 - [ ] `--render` for the views that changed; `--try`; the taskbar comes back after `taskkill /F`.
