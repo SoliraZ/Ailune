@@ -56,7 +56,7 @@ A window asks what you want, and nothing is installed until you click. Trying le
 |---|---|
 | <img src="docs/images/theme-dark.webp" alt="The calendar in the dark theme."> | <img src="docs/images/theme-light.webp" alt="The calendar in the light theme."> |
 
-<sub>All pictures are drawn by Ailune itself, with made-up data.</sub>
+<sub>The bar, panels and windows in these pictures are drawn by Ailune itself, with made-up data.</sub>
 
 ### And also
 
