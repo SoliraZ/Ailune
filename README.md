@@ -176,8 +176,8 @@ Replacing a part of the system is only acceptable if it can never leave you with
 - A second, tiny process waits for the first. When Ailune quits, crashes or is killed, even together with its process tree, that one
   puts the taskbar back. After a crash it also starts Ailune again, unless it had been running for less than a minute, or after three crashes close together.
 - No system file is touched, nothing is injected into other programs, no administrator rights are needed.
-- If all else fails, press <kbd>Win</kbd>+<kbd>R</kbd> (or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Esc</kbd>, then *Run new task*) and run
-  `"%LOCALAPPDATA%\Programs\Ailune\ailune.exe" --restore`.
+- If all else fails, open PowerShell (<kbd>Win</kbd>+<kbd>R</kbd>, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Esc</kbd> and *Run new task*, then type
+  `powershell`) and run `& "$env:LOCALAPPDATA\Programs\Ailune\ailune.exe" --restore`.
 
 ### Options and files
 
@@ -250,7 +250,8 @@ that one, because Google does not want other programs to.
 ### Known limits
 
 - Do not run Smooth and Ailune at the same time. If Smooth is started after Ailune and closed last, the Windows taskbar is left
-  hiding itself; you can change that back in the settings of Windows.
+  hiding itself. To change that back, open the settings of Windows, then *Personalization*, *Taskbar*, *Taskbar behaviors*, and
+  switch off *Automatically hide the taskbar*.
 - Virtual desktops and Win+Tab stay with Windows. The island for them presses its shortcuts, which does nothing while a program that runs as
   administrator is in front.
 - Night light has no public interface. Its tile switches it as long as Windows writes it down the way it does today, and
