@@ -62,6 +62,7 @@ A window asks what you want, and nothing is installed until you click. Trying le
 
 - **The bar** sits on any edge of every screen, and can hide by itself.
 - **The pill** opens into music, timers, calendar, to-dos, notifications and what you copied.
+- **Search** for apps, files, sums and the web, **Alt+Tab** with live windows, **screenshots** ready to paste or drag out, and your **AI plan limits** on the bar.
 - **Keyboard control**, screen readers and contrast themes.
 - **40 languages**, right to left included.
 
