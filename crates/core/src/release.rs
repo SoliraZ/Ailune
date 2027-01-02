@@ -216,6 +216,14 @@ mod tests {
         assert_eq!(build[..guard].matches("\n      - ").count(), 2, "only the checkout comes first");
         assert!(w.contains("\n    needs: build\n"));
     }
+    /// Publishing, and only that, goes through the environment that can ask for an approval.
+    #[test]
+    fn publishing_uses_the_release_environment() {
+        let w = include_str!("../../../.github/workflows/release.yml").replace('\r', "");
+        let (build, publish) = w.split_once("\n  publish:").unwrap();
+        assert!(publish.contains("\n    environment: release\n"));
+        assert!(!build.contains("environment:"));
+    }
     #[test]
     fn says_its_version() {
         assert_eq!(answer_to_version(Version(0, 1, 0)), "Ailune 0.1.0");
