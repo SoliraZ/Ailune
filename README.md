@@ -1,5 +1,8 @@
 <p align="center">
+  <!-- No space in "prefers-color-scheme:dark" below: GitHub would replace the whole condition, and drop the one on motion. -->
   <picture>
+    <source media="(prefers-color-scheme:dark) and (prefers-reduced-motion: reduce)" srcset="docs/images/banner-dark-still.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/banner-light-still.webp">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.webp">
     <img src="docs/images/banner-light.webp" width="830" alt="Ailune. A new bar for Windows 11, in the colours of your wallpaper.">
   </picture>
@@ -24,13 +27,19 @@ Ailune takes the place of the taskbar, the Start menu, Alt+Tab and the quick set
 
 Change your wallpaper, and the glass and the accent follow.
 
-<img src="docs/images/colours.webp" width="830" alt="The same quick settings over three wallpapers: orange on a colourful one, blue on a misty one, light blue at night.">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/colours-still.webp">
+  <img src="docs/images/colours.webp" width="830" alt="The same quick settings over three wallpapers: orange on a colourful one, blue on a misty one, light blue at night.">
+</picture>
 
 ### Quick settings in one panel
 
 Wi-Fi, Bluetooth, sound, power and brightness. An arrow opens the details.
 
-<img src="docs/images/quick-settings.webp" width="830" alt="The quick settings, and the Bluetooth page with five devices.">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/quick-settings-still.webp">
+  <img src="docs/images/quick-settings.webp" width="830" alt="The quick settings, and the Bluetooth page with five devices.">
+</picture>
 
 ### Try it before you install it
 
